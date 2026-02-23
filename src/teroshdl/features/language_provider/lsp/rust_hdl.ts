@@ -77,7 +77,8 @@ export class Rusthdl_lsp {
             'bin',
             languageServerBinaryName + (isWindows ? '.exe' : '')
         );
-        languageServer = bundledPath;
+        // Store the resolved absolute path so getServerOptionsEmbedded can use it directly
+        languageServer = this.context.asAbsolutePath(bundledPath);
 
         const bundledLibrariesDir = this.context.asAbsolutePath(
             path.join('server', 'vhdl_ls', current_language_server_version, languageServerName, 'vhdl_libraries')
@@ -146,7 +147,7 @@ export class Rusthdl_lsp {
         }
     }
 
-    getServerOptionsEmbedded(context: ExtensionContext) {
+    getServerOptionsEmbedded(_context: ExtensionContext) {
         const config = utils.getConfig(this.manager);
         const linter_name = config.linter.general.linter_vhdl;
         let args: string[] = [];
@@ -158,10 +159,9 @@ export class Rusthdl_lsp {
             args.push('--libraries', languageServerLibraries);
         }
 
-        let serverCommand = context.asAbsolutePath(languageServer);
         let serverOptions: ServerOptions = {
             run: {
-                command: serverCommand,
+                command: languageServer,
                 args: args,
                 options: {
                     env: {
@@ -171,7 +171,7 @@ export class Rusthdl_lsp {
                 }
             },
             debug: {
-                command: serverCommand,
+                command: languageServer,
                 args: args,
                 options: {
                     env: {
