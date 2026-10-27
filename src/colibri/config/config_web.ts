@@ -4497,6 +4497,7 @@ body.vscode-high-contrast {
                                       <option value='ghdl'>GHDL</option>
                                       <option value='modelsim'>Mentor Graphics ModelSim/Questa</option>
                                       <option value='xsim'>XSIM (Not supported in official VUnit)</option>
+                                      <option value='nvc'>NVC</option>
                             </select>
                         </div>
                     </div>
