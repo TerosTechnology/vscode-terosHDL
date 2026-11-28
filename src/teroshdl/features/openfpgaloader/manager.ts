@@ -25,6 +25,11 @@ export type BoardQuickPickItem = vscode.QuickPickItem & {
     board: t_openfpgaloader_board;
 };
 
+export type OpenFPGALoaderOptions = {
+    frequency?: number;
+    verbose?: boolean;
+};
+
 export class OpenFPGALoaderManager {
     constructor(
         private context: vscode.ExtensionContext,
@@ -33,9 +38,7 @@ export class OpenFPGALoaderManager {
         this.registerCommands();
     }
 
-    public get_project() {
-        return this.manager.get_selected_project();
-    }
+    private registerCommands() {
         const detectCommand = vscode.commands.registerCommand(
             'teroshdl.devices.detect',
             () => this.detect()
@@ -50,6 +53,10 @@ export class OpenFPGALoaderManager {
             detectCommand,
             loadBitstreamCommand
         );
+    }
+
+    public get_project() {
+        return this.manager.get_selected_project();
     }
 
     public async detect(): Promise<void> {
@@ -181,7 +188,8 @@ export class OpenFPGALoaderManager {
         override_device?: SelectedDevice,
         override_board_name?: string,
         override_file_path?: string,
-        on_progress?: (percent: number) => void
+        on_progress?: (percent: number) => void,
+        options?: OpenFPGALoaderOptions
     ): Promise<void> {
         try {
             const project = this.manager.get_selected_project();
@@ -307,7 +315,9 @@ export class OpenFPGALoaderManager {
                             {
                                 cable: selectedBoard.board.cable || undefined,
                                 verify: true,
-                                reset: false
+                                reset: false,
+                                freq: options?.frequency,
+                                verbose: options?.verbose
                             },
                             (output) => {
                                 toolLogger.append(output);
@@ -321,48 +331,8 @@ export class OpenFPGALoaderManager {
                                 });
                                 if (on_progress) {
                                     on_progress(percent);
-    public async load_bitstream_from_webview(
-        device: SelectedDevice,
-        board_name: string,
-        file_path: string,
-        on_progress?: (percent: number) => void
-    ): Promise<void> {
-        await this.loadBitstream(device, board_name, file_path, on_progress);
-    }
-
-    public async list_boards_for_webview(device: SelectedDevice): Promise<BoardQuickPickItem[] | undefined> {
-        try {
-            const project = this.manager.get_selected_project();
-            const config = project.get_config().tools.openfpgaloader;
-            const cwd = project.projectDiskPath;
-
-            const boardsResult = await listBoards(config, cwd);
-
-            if (!boardsResult.successful) {
-                toolLogger.appendLine(`Error: ${boardsResult.msg}`);
-                vscode.window.showErrorMessage(`OpenFPGALoader: ${boardsResult.msg}`);
-                return undefined;
-            }
-
-            const items: BoardQuickPickItem[] = boardsResult.board_list.map(
-                board => ({
-                    label: board.name,
-                    description: `Cable: ${board.cable || 'Not specified'}`,
-                    detail: `Detected FPGA: ${device.family} — ${device.model}`,
-                    board
-                })
-            );
-
-            return items;
-        } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            toolLogger.appendLine(`Error: ${message}`);
-            vscode.window.showErrorMessage(`OpenFPGALoader: ${message}`);
-            return undefined;
-        }
-    }
-}
-
+                                }
+                            }
                         );
                     });
                 }
@@ -370,9 +340,7 @@ export class OpenFPGALoaderManager {
 
             if (!result.successful) {
                 toolLogger.appendLine(`Error: ${result.msg}`);
-                vscode.window.showErrorMessage(
-                    `OpenFPGALoader: ${result.msg}`
-                );
+                vscode.window.showErrorMessage(`OpenFPGALoader: ${result.msg}`);
                 return;
             }
 
@@ -398,6 +366,23 @@ export class OpenFPGALoaderManager {
         }
     }
 
+    public async open_bitstream_dialog(
+        on_file_selected: (path: string) => void
+    ): Promise<void> {
+        const bitstream = await vscode.window.showOpenDialog({
+            canSelectFiles: true,
+            canSelectFolders: false,
+            openLabel: 'Select bitstream',
+            filters: {
+                Bitstream: ['bit', 'bin', 'svf']
+            }
+        });
+
+        if (bitstream && bitstream.length > 0) {
+            on_file_selected(bitstream[0].fsPath);
+        }
+    }
+
     public async list_boards_for_webview(device: SelectedDevice): Promise<BoardQuickPickItem[] | undefined> {
         try {
             const project = this.manager.get_selected_project();
@@ -430,7 +415,13 @@ export class OpenFPGALoaderManager {
         }
     }
 
-    public async load_bitstream_from_webview(device: SelectedDevice, board_name: string, file_path: string): Promise<void> {
-        await this.loadBitstream(device, board_name, file_path);
+    public async load_bitstream_from_webview(
+        device: SelectedDevice,
+        board_name: string,
+        file_path: string,
+        on_progress?: (percent: number) => void,
+        options?: OpenFPGALoaderOptions
+    ): Promise<void> {
+        await this.loadBitstream(device, board_name, file_path, on_progress, options);
     }
 }

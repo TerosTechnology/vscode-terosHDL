@@ -5,11 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OpenFPGALoader</title>
     <link rel="stylesheet" href="{{ root }}/style.css">
+    <script type="module" src="https://unpkg.com/@vscode/webview-ui-toolkit"></script>
 </head>
 <body class="vscode-theme">
     <div class="container">
         <div class="card">
-            <div class="card-header">Device Selection</div>
+            <div class="card-header">
+                <span>Device Selection</span>
+                <button id="btn-refresh" class="vscode-button-icon">🔄</button>
+            </div>
             <div class="card-body">
                 <div class="form-group">
                     <button id="btn-detect" class="vscode-button">Detect Devices</button>
@@ -30,11 +34,31 @@
         </div>
 
         <div class="card">
-            <div class="card-header">Programming</div>
+            <div class="card-header">
+                <span>Advanced Options</span>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label for="frequency-input" class="form-label">JTAG Frequency (Hz)</label>
+                    <vscode-text-field id="frequency-input" placeholder="e.g. 10000000"></vscode-text-field>
+                </div>
+                <div class="form-group">
+                    <vscode-checkbox id="verbose-checkbox">Verbose Output</vscode-checkbox>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>Programming</span>
+            </div>
             <div class="card-body">
                 <div class="form-group">
                     <label for="bitstream-file" class="form-label">Bitstream File</label>
-                    <vscode-text-field id="bitstream-file" placeholder="e.g. design.bit"></vscode-text-field>
+                    <div class="input-with-button">
+                        <vscode-text-field id="bitstream-file" placeholder="e.g. design.bit"></vscode-text-field>
+                        <button id="btn-select-file" class="vscode-button">📁</button>
+                    </div>
                 </div>
                 
                 <div class="progress-container">

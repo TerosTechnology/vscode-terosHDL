@@ -8,6 +8,7 @@ import { Multi_project_manager } from 'colibri/project_manager/multi_project_man
 
 export class OpenFPGALoader_webview_manager extends Base_webview {
     private openfpgaloader_manager: OpenFPGALoaderManager;
+    private current_device: SelectedDevice | undefined;
 
     constructor(
         context: vscode.ExtensionContext,
@@ -71,6 +72,28 @@ export class OpenFPGALoader_webview_manager extends Base_webview {
             case 'program':
                 this.handle_program(message);
                 break;
+            case 'open_file_dialog':
+                this.handle_open_file_dialog();
+                break;
+            case 'refresh':
+                this.handle_refresh();
+                break;
+        }
+    }
+
+    private async handle_open_file_dialog() {
+        await this.openfpgaloader_manager.open_bitstream_dialog((path) => {
+            this.panel?.webview.postMessage({
+                command: 'file_selected',
+                path: path
+            });
+        });
+    }
+
+    private async handle_refresh() {
+        await this.handle_detect();
+        if (this.current_device) {
+            await this.handle_list_boards(JSON.stringify(this.current_device));
         }
     }
 
@@ -85,6 +108,7 @@ export class OpenFPGALoader_webview_manager extends Base_webview {
                         value: JSON.stringify({ family: d.family, model: d.model }) 
                     }))
                 });
+                this.panel?.webview.postMessage({ command: 'status', message: 'Devices detected.', type: 'success' });
             } else {
                 this.panel?.webview.postMessage({ command: 'status', message: 'No devices detected.', type: 'error' });
             }
@@ -96,12 +120,14 @@ export class OpenFPGALoader_webview_manager extends Base_webview {
     private async handle_list_boards(device_json: string) {
         try {
             const device: SelectedDevice = JSON.parse(device_json);
+            this.current_device = device;
             const boards = await this.openfpgaloader_manager.list_boards_for_webview(device);
             if (boards) {
                 this.panel?.webview.postMessage({
                     command: 'update-boards',
                     boards: boards.map(b => ({ label: b.label, value: b.board.name }))
                 });
+                this.panel?.webview.postMessage({ command: 'status', message: 'Boards listed.', type: 'success' });
             } else {
                 this.panel?.webview.postMessage({ command: 'status', message: 'No boards found.', type: 'error' });
             }
@@ -113,8 +139,10 @@ export class OpenFPGALoader_webview_manager extends Base_webview {
     private async handle_program(message: any) {
         try {
             const device: SelectedDevice = JSON.parse(message.device);
+            this.current_device = device;
             const board_name = message.board;
-            const file_name = message.fileName;
+            const file_path = message.filePath;
+            const options: any = message.options;
 
             const project = this.openfpgaloader_manager.get_project();
             if (!project) {
@@ -122,15 +150,20 @@ export class OpenFPGALoader_webview_manager extends Base_webview {
                 return;
             }
 
-            const files = await vscode.workspace.findFiles(`**/${file_name}`);
-            if (files.length === 0) {
-                this.panel?.webview.postMessage({ command: 'status', message: `File ${file_name} not found in workspace.`, type: 'error' });
+            if (!file_path) {
+                this.panel?.webview.postMessage({ command: 'status', message: 'No bitstream file selected.', type: 'error' });
                 return;
             }
 
-            await this.openfpgaloader_manager.load_bitstream_from_webview(device, board_name, files[0].fsPath, (percent) => {
-                this.panel?.webview.postMessage({ command: 'progress', percent });
-            });
+            await this.openfpgaloader_manager.load_bitstream_from_webview(
+                device, 
+                board_name, 
+                file_path, 
+                (percent) => {
+                    this.panel?.webview.postMessage({ command: 'progress', percent });
+                },
+                options
+            );
 
             this.panel?.webview.postMessage({ command: 'status', message: 'Programming completed successfully!', type: 'success' });
         } catch (e) {

@@ -25,13 +25,9 @@ body {
     font-weight: bold;
     border-bottom: 1px solid var(--vscode-widget-border);
     color: var(--vscode-descriptionForeground);
-}
-
-.card-body {
-    padding: 12px;
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
 }
 
 .form-group {
@@ -58,6 +54,30 @@ body {
 
 .vscode-select:focus {
     border-color: var(--vscode-button-hoverBackground);
+}
+
+/* Input with button layout */
+.input-with-button {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.input-with-button vscode-text-field {
+    flex-grow: 1;
+}
+
+.input-with-button button {
+    padding: 4px 8px;
+    cursor: pointer;
+    background-color: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+    border: 1px solid var(--vscode-button-border);
+    border-radius: 2px;
+}
+
+.input-with-button button:hover {
+    background-color: var(--vscode-button-hoverBackground);
 }
 
 /* Progress Bar */
@@ -105,8 +125,6 @@ body {
 }
 
 .alert-success {
-    background-color: var(--vscode-errorForeground); /* Wait, success should be green */
-    /* VS Code doesn't have a standard 'success' color in all themes, let's use a safe one */
     background-color: #28a745; 
     color: white;
 }
@@ -117,7 +135,15 @@ body {
     border: 1px solid var(--vscode-errorForeground);
 }
 
-/* Button spacing */
-.vscode-button {
-    margin-top: 4px;
+.vscode-button-icon {
+    background: transparent;
+    border: none;
+    color: var(--vscode-descriptionForeground);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.vscode-button-icon:hover {
+    color: var(--vscode-editor-foreground);
 }
