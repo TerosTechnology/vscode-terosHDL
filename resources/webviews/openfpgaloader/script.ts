@@ -2,29 +2,46 @@ import {
     provideVSCodeDesignSystem,
     vsCodeButton,
     vsCodeTextField,
-} from "@vscode/webview-ui-toolkit";
+    vsCodeCheckbox,
+    vsCodeSelect
+} from "https://unpkg.com/@vscode/webview-ui-toolkit";
 
 provideVSCodeDesignSystem().register(
     vsCodeButton(),
-    vsCodeTextField()
+    vsCodeTextField(),
+    vsCodeCheckbox(),
+    vsCodeSelect()
 );
 
 const vscode = acquireVsCodeApi();
 
 // Elements
 const btnDetect = document.getElementById('btn-detect') as HTMLButtonElement;
+const btnRefresh = document.getElementById('btn-refresh') as HTMLButtonElement;
 const selectDevice = document.getElementById('select-device') as HTMLSelectElement;
 const selectBoard = document.getElementById('select-board') as HTMLSelectElement;
 const bitstreamFile = document.getElementById('bitstream-file') as any; // vscode-text-field
+const btnSelectFile = document.getElementById('btn-select-file') as HTMLButtonElement;
 const btnProgram = document.getElementById('btn-program') as HTMLButtonElement;
 const progressBar = document.getElementById('progress-bar') as HTMLDivElement;
 const progressText = document.getElementById('progress-text') as HTMLSpanElement;
 const statusArea = document.getElementById('status-area') as HTMLDivElement;
+const frequencyInput = document.getElementById('frequency-input') as any; // vscode-text-field
+const verboseCheckbox = document.getElementById('verbose-checkbox') as any; // vscode-checkbox
 
 // Event Listeners
 btnDetect.addEventListener('click', () => {
     updateStatus('Detecting devices...', 'info');
     vscode.postMessage({ command: 'detect' });
+});
+
+btnRefresh.addEventListener('click', () => {
+    updateStatus('Refreshing...', 'info');
+    vscode.postMessage({ command: 'refresh' });
+});
+
+btnSelectFile.addEventListener('click', () => {
+    vscode.postMessage({ command: 'open_file_dialog' });
 });
 
 selectDevice.addEventListener('change', () => {
@@ -46,14 +63,22 @@ bitstreamFile.addEventListener('input', () => {
 btnProgram.addEventListener('click', () => {
     const device = selectDevice.options[selectDevice.selectedIndex].value;
     const board = selectBoard.options[selectBoard.selectedIndex].value;
-    const fileName = bitstreamFile.value;
+    const filePath = bitstreamFile.value;
+
+    // Get options
+    const frequency = frequencyInput.value ? parseInt(frequencyInput.value, 10) : undefined;
+    const verbose = verboseCheckbox.checked;
 
     updateStatus('Programming...', 'info');
     vscode.postMessage({
         command: 'program',
         device: device,
         board: board,
-        fileName: fileName
+        filePath: filePath,
+        options: {
+            frequency,
+            verbose
+        }
     });
 });
 
@@ -72,6 +97,10 @@ window.addEventListener('message', event => {
             break;
         case 'status':
             updateStatus(message.message, message.type);
+            break;
+        case 'file_selected':
+            bitstreamFile.value = message.path;
+            checkReady();
             break;
     }
 });
