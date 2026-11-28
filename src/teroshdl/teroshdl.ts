@@ -58,6 +58,7 @@ export class Teroshdl {
     private emitterProject = new ProjectEmitter();
     private logView: LogView;
     private timingView: TimingReportView;
+    private openfpgaloader_manager: OpenFPGALoaderManager;
     private languageProviderManager: LanguageProviderManager;
     private rustHDLFilePath: string;
     private veribleLSFilePath: string;
@@ -139,7 +140,7 @@ export class Teroshdl {
     }
 
     private init_openfpgaloader() {
-        new OpenFPGALoaderManager(this.context, this.manager);
+        this.openfpgaloader_manager = new OpenFPGALoaderManager(this.context, this.manager);
     }
 
     private init_configChecker(
@@ -218,7 +219,7 @@ export class Teroshdl {
     }
 
     private init_comander() {
-        new Comander(this.context, this.manager).init();
+        new Comander(this.context, this.manager, this.openfpgaloader_manager).init();
     }
 
     public async deactivate() {
