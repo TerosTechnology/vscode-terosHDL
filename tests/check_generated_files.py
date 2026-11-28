@@ -25,10 +25,8 @@ def main():
 
     # 2. Run package.json generation
     print("Running package.json generation...")
-    # We use the command from package.json scripts: "cd auto_package && python3 generate.py"
-    # Note: the original 'build-package' uses ./gen.sh which has a weird rm -rf at the end.
-    # We'll just use the python command directly to be safe.
-    res_pkg = run_command("python3 auto_package/generate.py")
+    # Run from the auto_package directory to avoid path issues
+    res_pkg = run_command("python3 generate.py", cwd="auto_package")
     if res_pkg.returncode != 0:
         print(f"Error running package.json generation: {res_pkg.stderr}")
         sys.exit(1)

@@ -439,6 +439,14 @@
                 "title": "TerosHDL: Verify Setup"
             }, 
             {
+                "command": "teroshdl.devices.detect",
+                "title": "TerosHDL: Detect OpenFPGALoader Devices"
+            }, 
+            {
+                "command": "teroshdl.devices.load_bitstream",
+                "title": "TerosHDL: Load OpenFPGALoader Bitstream"
+            }, 
+            {
                 "command": "teroshdl.waveform",
                 "title": "Open waveform viewer"
             }, 

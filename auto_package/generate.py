@@ -20,7 +20,7 @@ template_path = os.path.join(os.path.dirname(__file__), "templates", "package.nj
 with open(template_path, encoding="UTF-8") as file:
     template_str = file.read()
     template = (
-        jinja2.Environment(loader=jinja2.FileSystemLoader("./templates"))
+        jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
         .from_string(template_str)
         .render(command_list=command_list, language_list=language_list, script_list=script_list)
     )
