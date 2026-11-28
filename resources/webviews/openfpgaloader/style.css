@@ -1,46 +1,123 @@
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    background-color: transparent;
+    font-family: var(--vscode-font-family);
+    background-color: var(--vscode-editor-background);
+    color: var(--vscode-editor-foreground);
+    margin: 0;
+    padding: 10px;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
 }
 
 .card {
-    background-color: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: white;
+    background-color: var(--vscode-sideBar-background);
+    border: 1px solid var(--vscode-widget-border);
+    border-radius: 4px;
 }
 
 .card-header {
-    background-color: rgba(255, 255, 255, 0.1);
+    padding: 8px 12px;
+    background-color: var(--vscode-sideBar-container);
+    font-size: 12px;
     font-weight: bold;
+    border-bottom: 1px solid var(--vscode-widget-border);
+    color: var(--vscode-descriptionForeground);
+}
+
+.card-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 .form-label {
-    color: #ccc;
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
 }
 
-.form-select, .form-control {
-    background-color: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+/* Styling the select to look like VS Code */
+.vscode-select {
+    background-color: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    border: 1px solid var(--vscode-input-border);
+    padding: 4px;
+    border-radius: 2px;
+    font-size: 12px;
+    outline: none;
+}
+
+.vscode-select:focus {
+    border-color: var(--vscode-button-hoverBackground);
+}
+
+/* Progress Bar */
+.progress-container {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 10px 0;
+}
+
+.progress-bar-container {
+    width: 100%;
+    height: 4px;
+    background-color: var(--vscode-descriptionForeground);
+    opacity: 0.2;
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background-color: var(--vscode-button-background);
+    transition: width 0.2s ease-in-out;
+}
+
+#progress-text {
+    font-size: 10px;
+    text-align: right;
+    color: var(--vscode-descriptionForeground);
+}
+
+/* Status Area */
+.alert {
+    padding: 8px 12px;
+    font-size: 12px;
+    border-radius: 2px;
+}
+
+.alert-info {
+    background-color: var(--vscode-infoForeground);
+    color: var(--vscode-editor-foreground);
+    border: 1px solid var(--vscode-infoForeground);
+    opacity: 0.8;
+}
+
+.alert-success {
+    background-color: var(--vscode-errorForeground); /* Wait, success should be green */
+    /* VS Code doesn't have a standard 'success' color in all themes, let's use a safe one */
+    background-color: #28a745; 
     color: white;
 }
 
-.form-select:focus, .form-control:focus {
-    background-color: rgba(0, 0, 0, 0.3);
-    color: white;
-    border-color: #007acc;
-    box-shadow: 0 0 0 0.2rem rgba(0, 122, 204, 0.25);
+.alert-error {
+    background-color: var(--vscode-errorBackground);
+    color: var(--vscode-errorForeground);
+    border: 1px solid var(--vscode-errorForeground);
 }
 
-.btn-primary {
-    background-color: #007acc;
-    border-color: #007acc;
-}
-
-.btn-success {
-    background-color: #28a745;
-    border-color: #28a745;
-}
-
-#status-area {
-    color: #ccc;
+/* Button spacing */
+.vscode-button {
+    margin-top: 4px;
 }
