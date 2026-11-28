@@ -3,54 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="{{ cspSource }}/resources/webviews/common/bootstrap.min.css">
-    <link rel="stylesheet" href="{{ cspSource }}/resources/webviews/openfpgaloader/style.css">
     <title>OpenFPGALoader</title>
+    <link rel="stylesheet" href="{{ root }}/style.css">
 </head>
-<body>
-    <div class="container mt-4">
-        <h2 class="mb-4">OpenFPGALoader</h2>
-
-        <div class="card mb-4">
-            <div class="card-header">Device & Board Selection</div>
+<body class="vscode-theme">
+    <div class="container">
+        <div class="card">
+            <div class="card-header">Device Selection</div>
             <div class="card-body">
-                <div class="mb-3">
-                    <button id="btn-detect" class="btn btn-primary">Detect Devices</button>
+                <div class="form-group">
+                    <button id="btn-detect" class="vscode-button">Detect Devices</button>
                 </div>
-                <div class="mb-3">
-                    <label for="select-device" class="form-label">Detected Device</label>
-                    <select id="select-device" class="form-select">
-                        <option value="" selected disabled>No device detected</option>
+                <div class="form-group">
+                    <label for="select-device" class="form-label">Device</label>
+                    <select id="select-device" class="vscode-select">
+                        <option value="" disabled selected>Select a device</option>
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label for="select-board" class="form-label">Target Board</label>
-                    <select id="select-board" class="form-select">
-                        <option value="" selected disabled>No boards found</option>
+                <div class="form-group">
+                    <label for="select-board" class="form-label">Board</label>
+                    <select id="select-board" class="vscode-select">
+                        <option value="" disabled selected>Select a board</option>
                     </select>
                 </div>
             </div>
         </div>
 
-        <div class="card mb-4">
+        <div class="card">
             <div class="card-header">Programming</div>
             <div class="card-body">
-                <div class="mb-3">
+                <div class="form-group">
                     <label for="bitstream-file" class="form-label">Bitstream File</label>
-                    <input type="file" id="bitstream-file" class="form-control" accept=".bit,.bin,.svf">
+                    <vscode-text-field id="bitstream-file" placeholder="e.g. design.bit"></vscode-text-field>
                 </div>
-                <div class="progress mb-3" style="height: 25px;">
-                    <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+                
+                <div class="progress-container">
+                    <div class="progress-bar-container">
+                        <div id="progress-bar" class="progress-bar"></div>
+                    </div>
+                    <span id="progress-text">0%</span>
                 </div>
-                <button id="btn-program" class="btn btn-success w-100" disabled>Program FPGA</button>
+
+                <div class="form-group">
+                    <button id="btn-program" class="vscode-button" disabled>Program</button>
+                </div>
             </div>
         </div>
 
-        <div id="status-area" class="alert alert-secondary" role="alert">
-            Ready to program.
-        </div>
+        <div id="status-area" class="alert alert-info">Ready</div>
     </div>
-
-    <script src="{{ cspSource }}/resources/webviews/openfpgaloader/script.js"></script>
+    <script type="module" src="{{ root }}/script.js"></script>
 </body>
 </html>
