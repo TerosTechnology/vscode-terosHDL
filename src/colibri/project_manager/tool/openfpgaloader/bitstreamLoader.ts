@@ -11,6 +11,7 @@ export type t_openfpgaloader_load_options = {
     reset?: boolean;
     freq?: number;
     timeoutSeconds?: number;
+    verbose?: boolean;
 };
 
 function mapLoadErrorMessage(rawOutput: string): string {
@@ -40,7 +41,7 @@ function mapLoadErrorMessage(rawOutput: string): string {
 }
 
 export function extractProgressPercent(line: string): number | undefined {
-    const progressMatch = line.match(/\[.*\]\s*(\d+)%/);
+    const progressMatch = line.match(/(?<![-\d])(\d+)%/);
 
     if (!progressMatch) {
         return undefined;
@@ -76,6 +77,10 @@ export function buildLoadArgs(
 
     if (options.freq !== undefined) {
         args.push('--freq', String(options.freq));
+    }
+
+    if (options.verbose) {
+        args.push('--verbose');
     }
 
     return args;
