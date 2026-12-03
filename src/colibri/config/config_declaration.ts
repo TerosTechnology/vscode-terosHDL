@@ -2709,7 +2709,7 @@ export function get_config_from_json(json_config: any): e_config {
     if ( current_value_77 === "nvc"){
         default_config['tools']['general']['select_tool'] = e_tools_general_select_tool.nvc;
     }
-    if ( current_value_72 === "nextpnr"){
+    if ( current_value_77 === "nextpnr"){
         default_config['tools']['general']['select_tool'] = e_tools_general_select_tool.nextpnr;
     }
             
@@ -6297,219 +6297,219 @@ export function get_config_from_json(json_config: any): e_config {
     }
             
     // tools -> nextpnr -> installation_path
-    let current_value_393 = undefined;
+    let current_value_398 = undefined;
     try {
-        current_value_393 = json_config['tools']['nextpnr']['installation_path'];
+        current_value_398 = json_config['tools']['nextpnr']['installation_path'];
     }
     catch(e){}
-    if (typeof current_value_393 === 'string'){
-        default_config['tools']['nextpnr']['installation_path'] = current_value_393;
+    if (typeof current_value_398 === 'string'){
+        default_config['tools']['nextpnr']['installation_path'] = current_value_398;
     }
             
     // tools -> nextpnr -> packer_installation_path
-    let current_value_394 = undefined;
+    let current_value_399 = undefined;
     try {
-        current_value_394 = json_config['tools']['nextpnr']['packer_installation_path'];
+        current_value_399 = json_config['tools']['nextpnr']['packer_installation_path'];
     }
     catch(e){}
-    if (typeof current_value_394 === 'string'){
-        default_config['tools']['nextpnr']['packer_installation_path'] = current_value_394;
+    if (typeof current_value_399 === 'string'){
+        default_config['tools']['nextpnr']['packer_installation_path'] = current_value_399;
     }
             
     // tools -> nextpnr -> target_family
-    let current_value_395 = undefined;
+    let current_value_400 = undefined;
     try {
-        current_value_395 = json_config['tools']['nextpnr']['target_family'];
+        current_value_400 = json_config['tools']['nextpnr']['target_family'];
     }
     catch(e){}
-    if ( current_value_395 === "ice40"){
+    if ( current_value_400 === "ice40"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.ice40;
     }
-    if ( current_value_395 === "ecp5"){
+    if ( current_value_400 === "ecp5"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.ecp5;
     }
-    if ( current_value_395 === "generic"){
+    if ( current_value_400 === "generic"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.generic;
     }
             
     // tools -> nextpnr -> ice40_device
-    let current_value_396 = undefined;
+    let current_value_401 = undefined;
     try {
-        current_value_396 = json_config['tools']['nextpnr']['ice40_device'];
+        current_value_401 = json_config['tools']['nextpnr']['ice40_device'];
     }
     catch(e){}
-    if ( current_value_396 === "hx1k"){
+    if ( current_value_401 === "hx1k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.hx1k;
     }
-    if ( current_value_396 === "hx4k"){
+    if ( current_value_401 === "hx4k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.hx4k;
     }
-    if ( current_value_396 === "hx8k"){
+    if ( current_value_401 === "hx8k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.hx8k;
     }
-    if ( current_value_396 === "lp384"){
+    if ( current_value_401 === "lp384"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp384;
     }
-    if ( current_value_396 === "lp1k"){
+    if ( current_value_401 === "lp1k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp1k;
     }
-    if ( current_value_396 === "lp4k"){
+    if ( current_value_401 === "lp4k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp4k;
     }
-    if ( current_value_396 === "lp8k"){
+    if ( current_value_401 === "lp8k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp8k;
     }
-    if ( current_value_396 === "up3k"){
+    if ( current_value_401 === "up3k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.up3k;
     }
-    if ( current_value_396 === "up5k"){
+    if ( current_value_401 === "up5k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.up5k;
     }
-    if ( current_value_396 === "u1k"){
+    if ( current_value_401 === "u1k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.u1k;
     }
-    if ( current_value_396 === "u2k"){
+    if ( current_value_401 === "u2k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.u2k;
     }
-    if ( current_value_396 === "u4k"){
+    if ( current_value_401 === "u4k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.u4k;
     }
             
     // tools -> nextpnr -> ecp5_device
-    let current_value_397 = undefined;
+    let current_value_402 = undefined;
     try {
-        current_value_397 = json_config['tools']['nextpnr']['ecp5_device'];
+        current_value_402 = json_config['tools']['nextpnr']['ecp5_device'];
     }
     catch(e){}
-    if ( current_value_397 === "ecp5_12k"){
+    if ( current_value_402 === "ecp5_12k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_12k;
     }
-    if ( current_value_397 === "ecp5_25k"){
+    if ( current_value_402 === "ecp5_25k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_25k;
     }
-    if ( current_value_397 === "ecp5_45k"){
+    if ( current_value_402 === "ecp5_45k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_45k;
     }
-    if ( current_value_397 === "ecp5_85k"){
+    if ( current_value_402 === "ecp5_85k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_85k;
     }
-    if ( current_value_397 === "ecp5_um_25k"){
+    if ( current_value_402 === "ecp5_um_25k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um_25k;
     }
-    if ( current_value_397 === "ecp5_um_45k"){
+    if ( current_value_402 === "ecp5_um_45k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um_45k;
     }
-    if ( current_value_397 === "ecp5_um_85k"){
+    if ( current_value_402 === "ecp5_um_85k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um_85k;
     }
-    if ( current_value_397 === "ecp5_um5g_25k"){
+    if ( current_value_402 === "ecp5_um5g_25k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_25k;
     }
-    if ( current_value_397 === "ecp5_um5g_45k"){
+    if ( current_value_402 === "ecp5_um5g_45k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_45k;
     }
-    if ( current_value_397 === "ecp5_um5g_85k"){
+    if ( current_value_402 === "ecp5_um5g_85k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_85k;
     }
             
     // tools -> nextpnr -> package
-    let current_value_398 = undefined;
+    let current_value_403 = undefined;
     try {
-        current_value_398 = json_config['tools']['nextpnr']['package'];
+        current_value_403 = json_config['tools']['nextpnr']['package'];
     }
     catch(e){}
-    if (typeof current_value_398 === 'string'){
-        default_config['tools']['nextpnr']['package'] = current_value_398;
+    if (typeof current_value_403 === 'string'){
+        default_config['tools']['nextpnr']['package'] = current_value_403;
     }
             
     // tools -> nextpnr -> json_file
-    let current_value_399 = undefined;
+    let current_value_404 = undefined;
     try {
-        current_value_399 = json_config['tools']['nextpnr']['json_file'];
+        current_value_404 = json_config['tools']['nextpnr']['json_file'];
     }
     catch(e){}
-    if (typeof current_value_399 === 'string'){
-        default_config['tools']['nextpnr']['json_file'] = current_value_399;
+    if (typeof current_value_404 === 'string'){
+        default_config['tools']['nextpnr']['json_file'] = current_value_404;
     }
             
     // tools -> nextpnr -> generic_arch_script
-    let current_value_400 = undefined;
-    try {
-        current_value_400 = json_config['tools']['nextpnr']['generic_arch_script'];
-    }
-    catch(e){}
-    if (typeof current_value_400 === 'string'){
-        default_config['tools']['nextpnr']['generic_arch_script'] = current_value_400;
-    }
-            
-    // tools -> nextpnr -> pcf_file
-    let current_value_401 = undefined;
-    try {
-        current_value_401 = json_config['tools']['nextpnr']['pcf_file'];
-    }
-    catch(e){}
-    if (typeof current_value_401 === 'string'){
-        default_config['tools']['nextpnr']['pcf_file'] = current_value_401;
-    }
-            
-    // tools -> nextpnr -> lpf_file
-    let current_value_402 = undefined;
-    try {
-        current_value_402 = json_config['tools']['nextpnr']['lpf_file'];
-    }
-    catch(e){}
-    if (typeof current_value_402 === 'string'){
-        default_config['tools']['nextpnr']['lpf_file'] = current_value_402;
-    }
-            
-    // tools -> nextpnr -> freq
-    let current_value_403 = undefined;
-    try {
-        current_value_403 = json_config['tools']['nextpnr']['freq'];
-    }
-    catch(e){}
-    if (typeof current_value_403 === 'number'){
-        default_config['tools']['nextpnr']['freq'] = current_value_403;
-    }
-            
-    // tools -> nextpnr -> seed
-    let current_value_404 = undefined;
-    try {
-        current_value_404 = json_config['tools']['nextpnr']['seed'];
-    }
-    catch(e){}
-    if (typeof current_value_404 === 'number'){
-        default_config['tools']['nextpnr']['seed'] = current_value_404;
-    }
-            
-    // tools -> nextpnr -> placer
     let current_value_405 = undefined;
     try {
-        current_value_405 = json_config['tools']['nextpnr']['placer'];
+        current_value_405 = json_config['tools']['nextpnr']['generic_arch_script'];
     }
     catch(e){}
     if (typeof current_value_405 === 'string'){
-        default_config['tools']['nextpnr']['placer'] = current_value_405;
+        default_config['tools']['nextpnr']['generic_arch_script'] = current_value_405;
     }
             
-    // tools -> nextpnr -> router
+    // tools -> nextpnr -> pcf_file
     let current_value_406 = undefined;
     try {
-        current_value_406 = json_config['tools']['nextpnr']['router'];
+        current_value_406 = json_config['tools']['nextpnr']['pcf_file'];
     }
     catch(e){}
     if (typeof current_value_406 === 'string'){
-        default_config['tools']['nextpnr']['router'] = current_value_406;
+        default_config['tools']['nextpnr']['pcf_file'] = current_value_406;
+    }
+            
+    // tools -> nextpnr -> lpf_file
+    let current_value_407 = undefined;
+    try {
+        current_value_407 = json_config['tools']['nextpnr']['lpf_file'];
+    }
+    catch(e){}
+    if (typeof current_value_407 === 'string'){
+        default_config['tools']['nextpnr']['lpf_file'] = current_value_407;
+    }
+            
+    // tools -> nextpnr -> freq
+    let current_value_408 = undefined;
+    try {
+        current_value_408 = json_config['tools']['nextpnr']['freq'];
+    }
+    catch(e){}
+    if (typeof current_value_408 === 'number'){
+        default_config['tools']['nextpnr']['freq'] = current_value_408;
+    }
+            
+    // tools -> nextpnr -> seed
+    let current_value_409 = undefined;
+    try {
+        current_value_409 = json_config['tools']['nextpnr']['seed'];
+    }
+    catch(e){}
+    if (typeof current_value_409 === 'number'){
+        default_config['tools']['nextpnr']['seed'] = current_value_409;
+    }
+            
+    // tools -> nextpnr -> placer
+    let current_value_410 = undefined;
+    try {
+        current_value_410 = json_config['tools']['nextpnr']['placer'];
+    }
+    catch(e){}
+    if (typeof current_value_410 === 'string'){
+        default_config['tools']['nextpnr']['placer'] = current_value_410;
+    }
+            
+    // tools -> nextpnr -> router
+    let current_value_411 = undefined;
+    try {
+        current_value_411 = json_config['tools']['nextpnr']['router'];
+    }
+    catch(e){}
+    if (typeof current_value_411 === 'string'){
+        default_config['tools']['nextpnr']['router'] = current_value_411;
     }
             
     // tools -> nextpnr -> extra_options
-    let current_value_407 = undefined;
+    let current_value_412 = undefined;
     try {
-        current_value_407 = json_config['tools']['nextpnr']['extra_options'];
+        current_value_412 = json_config['tools']['nextpnr']['extra_options'];
     }
     catch(e){}
-    if (Array.isArray(current_value_407)){
-        default_config['tools']['nextpnr']['extra_options'] = current_value_407;
+    if (Array.isArray(current_value_412)){
+        default_config['tools']['nextpnr']['extra_options'] = current_value_412;
     }
             
 
