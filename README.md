@@ -4,19 +4,19 @@
 [![vscode-TerosHDL documentation](https://img.shields.io/website.svg?label=vscode-TerosHDL%20Documentation&longCache=true&style=flat-square&url=http%3A%2F%2FTerosTechnology.github.io%2FterosHDLdoc%2Findex.html)](https://TerosTechnology.github.io/terosHDLdoc)
 
 
-![TerosHDL](https://github.com/TerosTechnology/vscode-terosHDL/blob/dev//resources/images/low_res_banner.png?raw=true)
+![TerosHDL](https://github.com/TerosTechnology/vscode-terosHDL/blob/dev/resources/images/low_res_banner.png?raw=true)
 
 **Check the full documentation:** [https://terostechnology.github.io](https://terostechnology.github.io/)
 
 
-The goal of TerosHDL is to provide an open source toolbox for HDL devlopers with functionalities commonly used by software developers. The toolbox consist in a bunch of tools and on top of them is the VSCode plugin. Some tools are developed by Teros Technology organization and others come from open source proyects. All the tools are organized in different backends and exposed to the GUI with the plugin.
+The goal of TerosHDL is to provide an open source toolbox for HDL developers with functionalities commonly used by software developers. The toolbox consists of a bunch of tools and on top of them is the VSCode plugin. Some tools are developed by the Teros Technology organization and others come from open source projects. All the tools are organized in different backends and exposed to the GUI with the plugin.
 
-The toolbox tries to be as much self-contained as possible and simplify the installation process. Features:
+The toolbox tries to be as self-contained as possible and simplify the installation process. Features:
 
 - Simulators and tools support: [Raptor](https://rapidsilicon.com/raptor/), Vivado, ModelSim, GHDL, Verilator, Icarus, VCS, Yosys, VUnit, cocotb, Diamond, Icestorm, ISE, Quartus, Radiant, Spyglass, Symbiflow, Trellis, Xcelium... and more!
 - Go to definition.
 - Hover.
-- Hiterachy viewer.
+- Hierarchy viewer.
 - Dependencies viewer.
 - Syntax highlighting.
 - Template generator.
@@ -29,19 +29,19 @@ The toolbox tries to be as much self-contained as possible and simplify the inst
 - State machine designer.
 - Code snippets and grammar.
 
-![TerosHDL](https://github.com/TerosTechnology/vscode-terosHDL/blob/dev//resources/images/gui.gif?raw=true)
+![TerosHDL](https://github.com/TerosTechnology/vscode-terosHDL/blob/dev/resources/images/gui.gif?raw=true)
 
 ## Development
 
-if you want to contribute with a bug fix or new feature implementation you can use the following steps:
+If you want to contribute with a bug fix or new feature implementation, you can use the following steps:
 
-  1. make fork
+  1. Make a fork
   2. `git clone [FORK URL]`
   3. `cd vscode-terosHDL`
-  4. `git checkout dev` this should put you on *dev* branch where we do development
+  4. `git checkout dev` (this should put you on the *dev* branch where we do development)
   5. `npm install`
 
-now you can start coding. Tests can be run using `npm run test` once you are done you can open a pull request!
+Now you can start coding. Tests can be run using `npm run test`. Once you are done, you can open a pull request!
 
 
 
