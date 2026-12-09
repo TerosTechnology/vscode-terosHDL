@@ -232,7 +232,6 @@ export type t_toplevel = {
 
 export enum e_file_origin {
     WATCHER = "watcher",
-    QUARTUS = "quartus",
     OTHER = "other",
     /** Automatic contribution whose provider is unknown, including legacy files */
     UNKNOWN = "unknown"

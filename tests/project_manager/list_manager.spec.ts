@@ -255,6 +255,56 @@ describe('list_manager: file', () => {
         expect(file_manager['library_overrides'].size).toBe(0);
     });
 
+    test('move_files identifies duplicate selections by name and library', () => {
+        const file = createFile('shared.vhd', 'work');
+        file_manager.add(file);
+        file_manager.add({ ...file, logical_name: 'other' });
+
+        const result = file_manager.move_files([
+            { name: file.name, logical_name: 'work' },
+        ], 'target');
+
+        expect(result.successful).toBe(true);
+        expect(file_manager.get().map(item => [item.name, item.logical_name])).toEqual([
+            ['shared.vhd', 'target'],
+            ['shared.vhd', 'other'],
+        ]);
+    });
+
+    test('move_and_reorder_files validates and applies the operation atomically', () => {
+        const file1 = createFile('file1.py', 'library1');
+        const file2 = createFile('file2.py', 'library1');
+        const file3 = createFile('file3.py', 'library2');
+        file_manager.add(file1);
+        file_manager.add(file2);
+        file_manager.add(file3);
+        file_manager.add_logical('library2');
+
+        const invalid = file_manager.move_and_reorder_files([
+            { name: file1.name, logical_name: 'library1' },
+        ], 'library2', -1);
+
+        expect(invalid.successful).toBe(false);
+        expect(file_manager.get().map(item => [item.name, item.logical_name])).toEqual([
+            ['file1.py', 'library1'],
+            ['file2.py', 'library1'],
+            ['file3.py', 'library2'],
+            ['', 'library2'],
+        ]);
+
+        const result = file_manager.move_and_reorder_files([
+            { name: file1.name, logical_name: 'library1' },
+        ], 'library2', 0);
+
+        expect(result.successful).toBe(true);
+        expect(file_manager.get().map(item => [item.name, item.logical_name])).toEqual([
+            ['file1.py', 'library2'],
+            ['file2.py', 'library1'],
+            ['file3.py', 'library2'],
+            ['', 'library2'],
+        ]);
+    });
+
     test('adding a duplicated file', () => {
         const file = {
             name: 'example.py',
@@ -292,63 +342,38 @@ describe('list_manager: file', () => {
         expect(file_manager.get()).toHaveLength(0);
     });
 
-    for (const first of ['watcher', 'quartus']) {
-        test(`preserves a shared file when removing the ${first} contribution first`, () => {
-            const file = createFile('/sources/shared.py');
-            file_manager.add_contribution({ ...file, origins: [e_file_origin.QUARTUS] });
-            file_manager.add_contribution({
-                ...file, origins: [e_file_origin.WATCHER], watcher_paths: ['/watchers/one.csv'],
-            });
-
-            if (first === 'watcher') {
-                file_manager.remove_watcher_contribution('/watchers/one.csv');
-                expect(file_manager.get()[0].origins).toEqual([e_file_origin.QUARTUS]);
-                file_manager.remove_origin_contribution(file.name, file.logical_name, e_file_origin.QUARTUS);
-            } else {
-                file_manager.remove_origin_contribution(file.name, file.logical_name, e_file_origin.QUARTUS);
-                expect(file_manager.get()[0].origins).toEqual([e_file_origin.WATCHER]);
-                file_manager.remove_watcher_contribution('/watchers/one.csv');
-            }
-            expect(file_manager.get()).toHaveLength(0);
-        });
-    }
-
-    for (const manualFirst of [true, false]) {
-        test(`keeps a shared manual file regardless of insertion order: ${manualFirst}`, () => {
-            const file = createFile('/sources/shared.py');
-            const manual = { ...file, is_manual: true };
-            const automatic = { ...file, origins: [e_file_origin.QUARTUS] };
-            const contributions = manualFirst ? [manual, automatic] : [automatic, manual];
-            contributions.forEach(item => expect(file_manager.add_contribution(item).successful).toBe(true));
-
-            file_manager.remove_origin_contribution(file.name, file.logical_name, e_file_origin.QUARTUS);
-            expect(file_manager.get()).toHaveLength(1);
-            expect(file_manager.get()[0].is_manual).toBe(true);
-        });
-    }
-
-    test('retains the unknown origin of a legacy automatic file after removing a new contribution', () => {
+    test('cleans unknown origins only after a successful watcher replacement', () => {
         const file = createFile('/sources/legacy.py');
-        file_manager.add(file);
         expect(file_manager.add_contribution({
-            ...file, origins: [e_file_origin.WATCHER], watcher_paths: ['/watchers/one.csv'],
+            ...file, origins: [e_file_origin.UNKNOWN], watcher_paths: [],
         }).successful).toBe(true);
-        file_manager.remove_watcher_contribution('/watchers/one.csv');
-        expect(file_manager.get()).toHaveLength(1);
-        expect(file_manager.get()[0].origins).toEqual([e_file_origin.UNKNOWN]);
+
+        expect(file_manager.replace_watcher_contributions([]).successful).toBe(true);
+        expect(file_manager.get()).toHaveLength(0);
     });
 
-    test('rejects conflicting metadata without registering the new contribution', () => {
-        const file = createFile('/sources/shared.py');
-        file_manager.add_contribution({ ...file, origins: [e_file_origin.QUARTUS] });
-        const result = file_manager.add_contribution({
-            ...file, source_type: e_source_type.SIMULATION,
-            origins: [e_file_origin.WATCHER], watcher_paths: ['/watchers/one.csv'],
+    test('keeps watcher-backed and manual files while cleaning unknown origins', () => {
+        const watched = createFile('/sources/watched.py');
+        const manual = { ...createFile('/sources/manual.py'), is_manual: true };
+        file_manager.add_contribution({
+            ...watched, origins: [e_file_origin.UNKNOWN], watcher_paths: [],
         });
-        expect(result.successful).toBe(false);
-        expect(result.msg).toContain('metadata');
-        expect(file_manager.get()[0]).toEqual(expect.objectContaining({
-            source_type: e_source_type.NONE, origins: [e_file_origin.QUARTUS], watcher_paths: [],
+        file_manager.add_contribution({
+            ...manual, origins: [e_file_origin.UNKNOWN], watcher_paths: [],
+        });
+
+        expect(file_manager.replace_watcher_contributions([{
+            file: { ...watched, origins: undefined, watcher_paths: undefined },
+            watcher_path: '/watchers/files.csv',
+        }]).successful).toBe(true);
+
+        expect(file_manager.get().find(file => file.name === watched.name)).toEqual(expect.objectContaining({
+            origins: [e_file_origin.WATCHER],
+            watcher_paths: ['/watchers/files.csv'],
+        }));
+        expect(file_manager.get().find(file => file.name === manual.name)).toEqual(expect.objectContaining({
+            is_manual: true,
+            origins: [],
         }));
     });
 
@@ -356,7 +381,6 @@ describe('list_manager: file', () => {
         const file = createFile('/sources/shared.py');
         for (const contribution of [
             { ...file, origins: [e_file_origin.WATCHER] },
-            { ...file, origins: [e_file_origin.QUARTUS], watcher_paths: ['/watchers/one.csv'] },
             { ...file, origins: [e_file_origin.WATCHER], watcher_paths: ['relative.csv'] },
             file,
         ]) {
@@ -366,63 +390,6 @@ describe('list_manager: file', () => {
         expect(file_manager.get()).toHaveLength(0);
     });
 
-    test('keeps separate libraries and applies an automatic library override to a contribution', () => {
-        const file = createFile('/sources/shared.py', 'work');
-        file_manager.add_contribution({ ...file, origins: [e_file_origin.QUARTUS] });
-        file_manager.add_contribution({ ...file, logical_name: 'other', origins: [e_file_origin.OTHER] });
-        file_manager.move_file(file.name, 'work', 'custom');
-        expect(file_manager.add_contribution({
-            ...file, origins: [e_file_origin.WATCHER], watcher_paths: ['/watchers/one.csv'],
-        }).successful).toBe(true);
-        expect(file_manager.get().map(item => [item.logical_name, item.origins])).toEqual([
-            ['custom', [e_file_origin.QUARTUS, e_file_origin.WATCHER]],
-            ['other', [e_file_origin.OTHER]],
-        ]);
-        file_manager.remove_origin_contribution(file.name, 'other', e_file_origin.OTHER);
-        expect(file_manager.get()).toHaveLength(1);
-    });
-
-    test('preserves compile and visual order when only provenance changes', async () => {
-        const first = createFile('/sources/first.py');
-        const second = createFile('/sources/second.py');
-        file_manager.add_contribution({ ...first, origins: [e_file_origin.QUARTUS] });
-        file_manager.add_contribution({ ...second, origins: [e_file_origin.QUARTUS] });
-        await calculateCompileOrder([second, first]);
-
-        file_manager.add_contribution({
-            ...first, origins: [e_file_origin.WATCHER], watcher_paths: ['/watchers/one.csv'],
-        });
-        file_manager.remove_origin_contribution(first.name, first.logical_name, e_file_origin.QUARTUS);
-        expect(file_manager.get().map(file => file.name)).toEqual([first.name, second.name]);
-        expect(file_manager.get_compile_order().map(file => file.name)).toEqual([second.name, first.name]);
-
-        file_manager.remove_watcher_contribution('/watchers/one.csv');
-        expect(file_manager.get().map(file => file.name)).toEqual([second.name]);
-        expect(file_manager.get_compile_order().map(file => file.name)).toEqual([second.name]);
-    });
-
-    test('replacing watcher contributions preserves other origins and unchanged compile order', async () => {
-        const first = createFile('/sources/first.py');
-        const second = createFile('/sources/second.py');
-        file_manager.add_contribution({ ...first, origins: [e_file_origin.QUARTUS] });
-        expect(file_manager.replace_watcher_contributions([
-            { file: first, watcher_path: '/watchers/one.csv' },
-            { file: second, watcher_path: '/watchers/one.csv' },
-        ]).successful).toBe(true);
-        await calculateCompileOrder([second, first]);
-
-        expect(file_manager.replace_watcher_contributions([
-            { file: first, watcher_path: '/watchers/two.csv' },
-            { file: second, watcher_path: '/watchers/two.csv' },
-        ]).successful).toBe(true);
-        expect(file_manager.get().map(file => file.name)).toEqual([first.name, second.name]);
-        expect(file_manager.get_compile_order().map(file => file.name)).toEqual([second.name, first.name]);
-        expect(file_manager.get()[0].origins).toEqual([e_file_origin.QUARTUS, e_file_origin.WATCHER]);
-
-        file_manager.replace_watcher_contributions([]);
-        expect(file_manager.get()).toHaveLength(1);
-        expect(file_manager.get()[0].origins).toEqual([e_file_origin.QUARTUS]);
-    });
 
     test('clear', () => {
         const file = {
@@ -594,7 +561,7 @@ describe('list_manager: file', () => {
         ]);
     });
 
-    test('reordering files invalidates compile order', async () => {
+    test('reordering files does not change compile order', async () => {
         const file1 = createFile('file1.py');
         const file2 = createFile('file2.py');
 
@@ -608,6 +575,52 @@ describe('list_manager: file', () => {
         expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
             'file2.py',
             'file1.py',
+        ]);
+        expect(file_manager.get_by_logical_name()[0].file_list.map(file => file.name)).toEqual([
+            'file2.py',
+            'file1.py',
+        ]);
+    });
+
+    test('visual order does not change the canonical fallback compile order', () => {
+        const pkg = { ...createFile('pkg.vhd'), file_type: LANGUAGE.VHDL };
+        const top = { ...createFile('top.vhd'), file_type: LANGUAGE.VHDL };
+        file_manager.add(pkg);
+        file_manager.add(top);
+
+        const result = file_manager.reorder_file('top.vhd', 'library', 0);
+
+        expect(result.successful).toBe(true);
+        expect(file_manager.get_by_logical_name()[0].file_list.map(file => file.name)).toEqual([
+            'top.vhd',
+            'pkg.vhd',
+        ]);
+        expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
+            'pkg.vhd',
+            'top.vhd',
+        ]);
+        expect(file_manager.get().map(file => file.name)).toEqual(['pkg.vhd', 'top.vhd']);
+    });
+
+    test('visual order can be restored without changing canonical file order', () => {
+        const pkg = createFile('pkg.vhd');
+        const top = createFile('top.vhd');
+        file_manager.add(pkg);
+        file_manager.add(top);
+        file_manager.reorder_file('top.vhd', 'library', 0);
+
+        const restored = new File_manager();
+        restored.add(pkg);
+        restored.add(top);
+        restored.apply_visual_order(file_manager.get_visual_order());
+
+        expect(restored.get_by_logical_name()[0].file_list.map(file => file.name)).toEqual([
+            'top.vhd',
+            'pkg.vhd',
+        ]);
+        expect(restored.get_compile_order().map(file => file.name)).toEqual([
+            'pkg.vhd',
+            'top.vhd',
         ]);
     });
 
@@ -646,7 +659,7 @@ describe('list_manager: file', () => {
         ]);
     });
 
-    test('reordering multiple files invalidates compile order', async () => {
+    test('reordering multiple files preserves compile order', async () => {
         const file1 = createFile('file1.py');
         const file2 = createFile('file2.py');
         const file3 = createFile('file3.py');
@@ -661,8 +674,8 @@ describe('list_manager: file', () => {
 
         expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
             'file3.py',
-            'file1.py',
             'file2.py',
+            'file1.py',
         ]);
     });
 
@@ -824,9 +837,14 @@ describe('list_manager: file', () => {
         );
 
         expect(result.successful).toBe(true);
-        expect(file_manager.get().map(file => file.name)).toEqual([
+        expect(file_manager.get_by_logical_name()
+            .find(library => library.name === 'library1')?.file_list.map(file => file.name)).toEqual([
             'file2.py',
             'file1.py',
+        ]);
+        expect(file_manager.get().map(file => file.name)).toEqual([
+            'file1.py',
+            'file2.py',
             'file3.py',
             '',
         ]);

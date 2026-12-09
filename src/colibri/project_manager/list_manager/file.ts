@@ -27,6 +27,7 @@ import { get_files_from_csv } from "../prj_loaders/csv_loader";
 
 export class File_manager extends Manager<t_file, undefined, string, string> {
     private files: t_file[] = [];
+    private visual_order: string[] = [];
     private compile_order: t_file[] = [];
     private library_overrides = new Map<string, {
         name: string;
@@ -102,32 +103,61 @@ export class File_manager extends Manager<t_file, undefined, string, string> {
             ?? original_library;
     }
 
+    private get_visual_key(name: string, logical_name: string): string {
+        return JSON.stringify([name, logical_name]);
+    }
+
+    private get_visual_files(library: string): t_file[] {
+        const order = new Map(this.visual_order.map((key, index) => [key, index]));
+        return this.files
+            .filter(file => file.logical_name === library && file.name !== "")
+            .sort((a, b) => {
+                const indexA = order.get(this.get_visual_key(a.name, a.logical_name));
+                const indexB = order.get(this.get_visual_key(b.name, b.logical_name));
+                if (indexA === undefined) {
+                    return indexB === undefined ? 0 : 1;
+                }
+                if (indexB === undefined) {
+                    return -1;
+                }
+                return indexA - indexB;
+            });
+    }
+
+    private set_library_visual_order(library: string, files: t_file[]): void {
+        this.visual_order = this.visual_order.filter(key => {
+            const file = this.files.find(item =>
+                this.get_visual_key(item.name, item.logical_name) === key
+            );
+            return file === undefined || file.logical_name !== library || file.name === "";
+        });
+        this.visual_order.push(...files.map(file =>
+            this.get_visual_key(file.name, library)
+        ));
+    }
+
+    private update_visual_key(name: string, from_library: string, to_library: string): void {
+        const fromKey = this.get_visual_key(name, from_library);
+        const index = this.visual_order.indexOf(fromKey);
+        if (index !== -1) {
+            this.visual_order[index] = this.get_visual_key(name, to_library);
+        }
+    }
+
+    private remove_visual_key(name: string, logical_name: string): void {
+        const key = this.get_visual_key(name, logical_name);
+        this.visual_order = this.visual_order.filter(item => item !== key);
+    }
+
     public get_visual_order(): string[] {
-        return this.files.map(file =>
-            JSON.stringify([file.name, file.logical_name])
-        );
+        return this.visual_order.slice();
     }
 
     public apply_visual_order(order: string[]): void {
-        if (order.length === 0) {
-            return;
-        }
-
-        const ordered_files: t_file[] = [];
-        const remaining_files = [...this.files];
-
-        order.forEach(key => {
-            const index = remaining_files.findIndex(file =>
-                JSON.stringify([file.name, file.logical_name]) === key
-            );
-
-            if (index !== -1) {
-                ordered_files.push(remaining_files.splice(index, 1)[0]);
-            }
-        });
-
-        this.files = [...ordered_files, ...remaining_files];
-        this.invalidate_compile_order();
+        const available = new Set(this.files
+            .filter(file => file.name !== "")
+            .map(file => this.get_visual_key(file.name, file.logical_name)));
+        this.visual_order = Array.from(new Set(order.filter(key => available.has(key))));
     }
 
 async order(python_path: string, compileOrderPath: string) {
@@ -195,6 +225,7 @@ async order(python_path: string, compileOrderPath: string) {
 
     clear() {
         this.files = [];
+        this.visual_order = [];
         this.library_overrides.clear();
         this.invalidate_compile_order();
     }
@@ -207,6 +238,10 @@ async order(python_path: string, compileOrderPath: string) {
             }
         });
         this.files = new_files;
+        const available = new Set(new_files
+            .filter(file => file.name !== "")
+            .map(file => this.get_visual_key(file.name, file.logical_name)));
+        this.visual_order = this.visual_order.filter(key => available.has(key));
         this.invalidate_compile_order();
     }
 
@@ -239,6 +274,20 @@ async order(python_path: string, compileOrderPath: string) {
             if (exist === false) {
                 logical_list.push({ name: file_inst.logical_name, file_list: [file_inst] });
             }
+        });
+        const order = new Map(this.visual_order.map((key, index) => [key, index]));
+        logical_list.forEach(logical => {
+            logical.file_list.sort((a, b) => {
+                const indexA = order.get(this.get_visual_key(a.name, a.logical_name));
+                const indexB = order.get(this.get_visual_key(b.name, b.logical_name));
+                if (indexA === undefined) {
+                    return indexB === undefined ? 0 : 1;
+                }
+                if (indexB === undefined) {
+                    return -1;
+                }
+                return indexA - indexB;
+            });
         });
         return logical_list;
     }
@@ -342,7 +391,9 @@ async order(python_path: string, compileOrderPath: string) {
             }
             file.watcher_paths = file.watcher_paths.filter(item => item !== normalized_path);
             if (file.watcher_paths.length === 0) {
-                file.origins = file.origins?.filter(origin => origin !== e_file_origin.WATCHER);
+                file.origins = file.origins?.filter(origin =>
+                    origin !== e_file_origin.WATCHER
+                );
             }
             const keep = file.is_manual || (file.origins?.length ?? 0) > 0;
             removed ||= !keep;
@@ -357,9 +408,9 @@ async order(python_path: string, compileOrderPath: string) {
     remove_origin_contribution(
         name: string,
         logical_name: string,
-        origin: e_file_origin.QUARTUS | e_file_origin.OTHER
+        origin: e_file_origin.OTHER
     ): t_action_result {
-        if (origin !== e_file_origin.QUARTUS && origin !== e_file_origin.OTHER) {
+        if (origin !== e_file_origin.OTHER) {
             return { result: "", successful: false, msg: "Invalid removable origin" };
         }
         const file = this.files.find(item => item.name === name && item.logical_name === logical_name);
@@ -370,6 +421,7 @@ async order(python_path: string, compileOrderPath: string) {
         file.origins = file.origins.filter(item => item !== origin);
         if (!file.is_manual && file.origins.length === 0) {
             this.files = this.files.filter(item => item !== file);
+            this.remove_visual_key(name, logical_name);
             this.invalidate_compile_order();
         }
         return { result: "", successful: true, msg: "" };
@@ -383,6 +435,7 @@ async order(python_path: string, compileOrderPath: string) {
         file.is_manual = false;
         if ((file.origins?.length ?? 0) === 0) {
             this.files = this.files.filter(item => item !== file);
+            this.remove_visual_key(name, logical_name);
             this.invalidate_compile_order();
         }
         return { result: "", successful: true, msg: "" };
@@ -395,12 +448,12 @@ async order(python_path: string, compileOrderPath: string) {
             origins: file.origins?.slice(),
             watcher_paths: file.watcher_paths?.slice()
         }));
+        candidate.visual_order = this.visual_order.slice();
         candidate.library_overrides = new Map(this.library_overrides);
         return candidate;
     }
 
     private commit_contributions(candidate: File_manager): void {
-        candidate.apply_visual_order(this.get_visual_order());
         const compileInputs = (files: t_file[]) => files.map(file => [
             file.name, file.logical_name, file.file_type, file.file_version,
             file.is_include_file, file.include_path, file.source_type
@@ -408,7 +461,12 @@ async order(python_path: string, compileOrderPath: string) {
         if (JSON.stringify(compileInputs(this.files)) !== JSON.stringify(compileInputs(candidate.files))) {
             this.invalidate_compile_order();
         }
+        const available = new Set(candidate.files
+            .filter(file => file.name !== "")
+            .map(file => candidate.get_visual_key(file.name, file.logical_name)));
+        candidate.visual_order = candidate.visual_order.filter(key => available.has(key));
         this.files = candidate.files;
+        this.visual_order = candidate.visual_order;
     }
 
     add_contributions(files: t_file[], validate_only = false): t_action_result {
@@ -425,24 +483,6 @@ async order(python_path: string, compileOrderPath: string) {
         return { result: "", successful: true, msg: "" };
     }
 
-    replace_quartus_contributions(files: t_file[]): t_action_result {
-        const candidate = this.copy_for_contributions();
-        for (const file of [...candidate.files]) {
-            if (file.origins?.includes(e_file_origin.QUARTUS)) {
-                candidate.remove_origin_contribution(file.name, file.logical_name, e_file_origin.QUARTUS);
-            }
-        }
-        for (const file of files) {
-            const result = candidate.add_contribution({
-                ...file, is_manual: false, origins: [e_file_origin.QUARTUS], watcher_paths: []
-            });
-            if (!result.successful) {
-                return { ...result, msg: `Quartus file ${file.name} (${file.logical_name}): ${result.msg}` };
-            }
-        }
-        this.commit_contributions(candidate);
-        return { result: "", successful: true, msg: "" };
-    }
 
     replace_watcher_contributions(contributions: { file: t_file; watcher_path: string }[]): t_action_result {
         const candidate = this.copy_for_contributions();
@@ -468,6 +508,21 @@ async order(python_path: string, compileOrderPath: string) {
                 };
             }
         }
+
+        const cleaned_files: t_file[] = [];
+        for (const file of candidate.files) {
+            if (!file.origins?.includes(e_file_origin.UNKNOWN)) {
+                cleaned_files.push(file);
+                continue;
+            }
+            if (file.is_manual || file.origins.includes(e_file_origin.WATCHER)) {
+                file.origins = file.origins.filter(origin => origin !== e_file_origin.UNKNOWN);
+                cleaned_files.push(file);
+            } else if (file.origins.length !== 1) {
+                cleaned_files.push(file);
+            }
+        }
+        candidate.files = cleaned_files;
 
         this.commit_contributions(candidate);
         return { result: "", successful: true, msg: "" };
@@ -503,6 +558,7 @@ async order(python_path: string, compileOrderPath: string) {
         this.update_override(name, from_library, to_library,
             file.is_manual && (file.origins?.length ?? 0) === 0);
 
+        this.update_visual_key(name, from_library, to_library);
         file.logical_name = to_library;
         this.invalidate_compile_order();
         return result;
@@ -520,7 +576,9 @@ async order(python_path: string, compileOrderPath: string) {
         }
 
         // Validate that the selection does not contain duplicate files.
-        const selected_files = new Set(files.map(file => file.name));
+        const selected_files = new Set(files.map(file =>
+            JSON.stringify([file.name, file.logical_name])
+        ));
 
         if (selected_files.size !== files.length) {
             result.successful = false;
@@ -530,6 +588,7 @@ async order(python_path: string, compileOrderPath: string) {
 
         // Validate all files before changing anything.
         const files_to_move: t_file[] = [];
+        const destinationNames = new Set<string>();
 
         for (const selected_file of files) {
             const file = this.files.find(element =>
@@ -543,6 +602,13 @@ async order(python_path: string, compileOrderPath: string) {
                 return result;
             }
 
+            if (destinationNames.has(file.name)) {
+                result.successful = false;
+                result.msg = "The selection contains the same file from different libraries";
+                return result;
+            }
+            destinationNames.add(file.name);
+
             if (
                 selected_file.logical_name !== to_library &&
                 this.check_if_exists(selected_file.name, to_library)
@@ -555,6 +621,8 @@ async order(python_path: string, compileOrderPath: string) {
             files_to_move.push(file);
         }
 
+        const changesLibrary = files_to_move.some(file => file.logical_name !== to_library);
+
         // Move all selected files to the destination library.
         files_to_move.forEach(file => {
             this.update_override(
@@ -564,9 +632,102 @@ async order(python_path: string, compileOrderPath: string) {
                 file.is_manual && (file.origins?.length ?? 0) === 0
             );
 
+            this.update_visual_key(file.name, file.logical_name, to_library);
             file.logical_name = to_library;
         });
-        this.invalidate_compile_order();
+        if (changesLibrary) {
+            this.invalidate_compile_order();
+        }
+        return result;
+    }
+
+    move_and_reorder_files(
+        files: { name: string; logical_name: string }[],
+        to_library: string,
+        new_index: number
+    ): t_action_result {
+        const result: t_action_result = {
+            result: "",
+            successful: true,
+            msg: ""
+        };
+
+        if (files.length === 0) {
+            return result;
+        }
+
+        const selectedKeys = new Set(files.map(file =>
+            JSON.stringify([file.name, file.logical_name])
+        ));
+
+        if (selectedKeys.size !== files.length) {
+            result.successful = false;
+            result.msg = "The selection contains duplicate files";
+            return result;
+        }
+
+        const destinationNames = new Set<string>();
+        const filesToMove: t_file[] = [];
+
+        for (const selectedFile of files) {
+            const file = this.files.find(element =>
+                element.name === selectedFile.name &&
+                element.logical_name === selectedFile.logical_name
+            );
+
+            if (file === undefined) {
+                result.successful = false;
+                result.msg = `File doesn't exist in its source library: ${selectedFile.name}`;
+                return result;
+            }
+
+            if (destinationNames.has(file.name)) {
+                result.successful = false;
+                result.msg = "The selection contains the same file from different libraries";
+                return result;
+            }
+            destinationNames.add(file.name);
+            filesToMove.push(file);
+        }
+
+        const remainingFiles = this.get_visual_files(to_library).filter(file =>
+            !selectedKeys.has(this.get_visual_key(file.name, file.logical_name))
+        );
+
+        if (!Number.isInteger(new_index) || new_index < 0 ||
+            new_index > remainingFiles.length
+        ) {
+            result.successful = false;
+            result.msg = "Invalid file position";
+            return result;
+        }
+
+        for (const file of remainingFiles) {
+            if (destinationNames.has(file.name)) {
+                result.successful = false;
+                result.msg = `The file already exists in the destination library: ${file.name}`;
+                return result;
+            }
+        }
+
+        const changesLibrary = filesToMove.some(file => file.logical_name !== to_library);
+        for (const file of filesToMove) {
+            this.update_override(
+                file.name,
+                file.logical_name,
+                to_library,
+                file.is_manual && (file.origins?.length ?? 0) === 0
+            );
+            this.update_visual_key(file.name, file.logical_name, to_library);
+            file.logical_name = to_library;
+        }
+
+        remainingFiles.splice(new_index, 0, ...filesToMove);
+        this.set_library_visual_order(to_library, remainingFiles);
+
+        if (changesLibrary) {
+            this.invalidate_compile_order();
+        }
         return result;
     }
 
@@ -577,9 +738,7 @@ async order(python_path: string, compileOrderPath: string) {
             msg: ""
         };
 
-        const library_files = this.files.filter(file =>
-            file.logical_name === library && file.name !== ""
-        );
+        const library_files = this.get_visual_files(library);
 
         const current_index = library_files.findIndex(file =>
             file.name === name
@@ -600,15 +759,7 @@ async order(python_path: string, compileOrderPath: string) {
         const file = library_files.splice(current_index, 1)[0];
         library_files.splice(new_index, 0, file);
 
-        let library_index = 0;
-
-        this.files = this.files.map(existing_file => {
-            if (existing_file.logical_name === library && existing_file.name !== "") {
-                return library_files[library_index++];
-            }
-            return existing_file;
-        });
-        this.invalidate_compile_order();
+        this.set_library_visual_order(library, library_files);
         return result;
     }
 
@@ -632,9 +783,7 @@ async order(python_path: string, compileOrderPath: string) {
             return result;
         }
 
-        const library_files = this.files.filter(file =>
-            file.logical_name === library && file.name !== ""
-        );
+        const library_files = this.get_visual_files(library);
 
         const selected_files: t_file[] = [];
 
@@ -664,15 +813,7 @@ async order(python_path: string, compileOrderPath: string) {
 
         remaining_files.splice(new_index, 0, ...selected_files);
 
-        let library_index = 0;
-
-        this.files = this.files.map(existing_file => {
-            if (existing_file.logical_name === library && existing_file.name !== "") {
-                return remaining_files[library_index++];
-            }
-            return existing_file;
-        });
-        this.invalidate_compile_order();
+        this.set_library_visual_order(library, remaining_files);
         return result;
     }
 
@@ -721,24 +862,20 @@ async order(python_path: string, compileOrderPath: string) {
             }
         });
         this.files = new_files;
+        this.remove_visual_key(name, logical_name);
         this.invalidate_compile_order();
         return result;
     }
 
     delete_by_logical_name(logical_name: string): t_action_result {
-        const result: t_action_result = {
-            result: "",
-            successful: false,
-            msg: ""
-        };
-        this.files.forEach(file_inst => {
-            if (logical_name === file_inst.logical_name) {
-                this.delete(file_inst.name, logical_name);
-                this.invalidate_compile_order();
-                result.successful = true;
-            }
-        });
-        return result;
+        const files_to_delete = this.files.filter(file => file.logical_name === logical_name);
+        if (files_to_delete.length === 0) {
+            return { result: "", successful: false, msg: "" };
+        }
+        files_to_delete.forEach(file => this.remove_visual_key(file.name, logical_name));
+        this.files = this.files.filter(file => file.logical_name !== logical_name);
+        this.invalidate_compile_order();
+        return { result: "", successful: true, msg: "" };
     }
 
     add_logical(logical_name: string) {

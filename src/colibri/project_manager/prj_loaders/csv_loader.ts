@@ -20,6 +20,7 @@
 import * as file_utils from "../../utils/file_utils";
 import { e_source_type, t_file } from "../common";
 import { t_loader_file_list_result } from "../tool/common";
+import { Logger } from "../../logger/logger";
 
 export function get_files_from_csv(csv_path: string, is_manual: boolean): t_loader_file_list_result {
     const csv_content = file_utils.read_file_sync(csv_path);
@@ -33,11 +34,8 @@ export function get_files_from_csv(csv_path: string, is_manual: boolean): t_load
                 let file_inst = "";
                 const element_split = element.split(',');
                 if (element_split.length > 2 || element_split[element_split.length - 1].trim() === "") {
-                    return {
-                        file_list: [],
-                        successful: false,
-                        msg: `Error processing CSV at line ${i + 1}.`
-                    };
+                    Logger.logger.warn(`Skipping invalid CSV line ${i + 1} in ${csv_path}`);
+                    continue;
                 }
                 if (element_split.length === 1) {
                     file_inst = element_split[0].trim();
