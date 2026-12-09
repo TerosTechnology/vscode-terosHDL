@@ -89,6 +89,12 @@ describe("TerosHDL Sources drag and drop", () => {
     expect(secondSource, "fsm_1.vhd was not shown in the Sources tree").to.not.be.undefined;
     await VSBrowser.instance.driver.actions().dragAndDrop(secondSource!, firstSource!).perform();
 
+    await filesSection!.getDriver().wait(async () => {
+      const visibleLabels = await filesSection!.getVisibleItems()
+        .then((items) => Promise.all(items.map((item) => (item as TreeItem).getLabel())));
+      return visibleLabels.indexOf("fsm_1.vhd (M)") < visibleLabels.indexOf("fsm_0.vhd (M)");
+    }, 15000, "The reordered source was not shown before the window reload");
+
     await runCommand("workbench.action.reloadWindow");
     await VSBrowser.instance.waitForWorkbench(60000);
 
