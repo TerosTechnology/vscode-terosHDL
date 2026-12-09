@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import * as path_lib from "path";
 import * as element from "./element";
+import { e_project_type } from "colibri/project_manager/common";
+import { Project_manager } from "colibri/project_manager/project_manager";
 import { e_source_type, t_file } from "colibri/project_manager/common";
 import {
     get_default_version_for_filepath,
@@ -59,17 +61,26 @@ export class SourceDragAndDropController
     ): Promise<void> {
 
         try {
+            const prj = this.project_manager.get_selected_project();
+
+            if (prj.getProjectType() === e_project_type.QUARTUS) {
+                vscode.window.showWarningMessage(
+                    "Drag and drop is not supported for Quartus projects."
+                );
+                return;
+            }
+
             const internalData = dataTransfer.get(INTERNAL_MIME_TYPE);
 
             if (internalData !== undefined) {
-                await this.handleInternalDrop(target, internalData);
+                await this.handleInternalDrop(target, internalData, prj);
                 return;
             }
 
             const uriData = dataTransfer.get("text/uri-list");
 
             if (uriData !== undefined) {
-                await this.handleExternalDrop(target, uriData);
+                await this.handleExternalDrop(target, uriData, prj);
             }
         } catch (error) {
             vscode.window.showErrorMessage(`Drag and Drop failed: ${String(error)}`);
@@ -78,7 +89,8 @@ export class SourceDragAndDropController
 
     private async handleInternalDrop(
         target: element.Source_tree_element | undefined,
-        data: vscode.DataTransferItem
+        data: vscode.DataTransferItem,
+        prj: Project_manager
     ): Promise<void> {
 
         const rawData = await data.asString();
@@ -108,8 +120,6 @@ export class SourceDragAndDropController
             );
             return;
         }
-
-        const prj = this.project_manager.get_selected_project();
 
         const projectFiles = prj.get_file();
 
@@ -236,7 +246,8 @@ export class SourceDragAndDropController
 
     private async handleExternalDrop(
         target: element.Source_tree_element | undefined,
-        data: vscode.DataTransferItem
+        data: vscode.DataTransferItem,
+        prj: Project_manager
     ): Promise<void> {
 
         const uriList = await data.asString();
@@ -262,8 +273,6 @@ export class SourceDragAndDropController
                 return;
             }
         }
-
-        const prj = this.project_manager.get_selected_project();
 
         for (const uri of uris) {
             const sourcePath = uri.fsPath;
