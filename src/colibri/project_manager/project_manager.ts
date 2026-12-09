@@ -60,7 +60,7 @@ import { p_result } from "../process/common";
 import { TaskStateManager } from "./tool/taskState";
 import { ProjectEmitter, e_event } from "./projectEmitter";
 import { LANGUAGE } from "../common/general";
-import { basename, dirname, resolve } from "path";
+import { basename, dirname, relative, resolve } from "path";
 import { get } from "lodash";
 import { getTaskList } from "./tool/utils";
 import { runTaskGHDL } from "./tool/ghdl/taskRunners";
@@ -74,6 +74,7 @@ export const DEFAULT_LIBRARY = "teroshdlDefault";
 export class Project_manager extends ConfigManager {
     /**  Name of the project */
     private name: string;
+    private reference_path = "";
     /** Path of the project */
     public _projectDiskPath = "";
     /** Contains all the HDL source files, constraint files, vendor IP description files, 
@@ -240,6 +241,7 @@ export class Project_manager extends ConfigManager {
             jsonContent.project_disk_path : utils.createRandomFolderFromBasePath(jsonContent.name, buildBasePath);
 
         const prj = new Project_manager(jsonContent.name, buildPath, emitterProject, buildBasePath);
+        prj.reference_path = reference_path;
         await prj.restore_project_files(jsonContent, reference_path);
 
         if (jsonContent.toplevel !== undefined) {
@@ -257,6 +259,12 @@ export class Project_manager extends ConfigManager {
         return prj;
     }
 
+    private warn_restore(message: string): void {
+        if (!this.emitterProject.emitEventLog(message, e_event.STDOUT_ERROR)) {
+            Logger.logger.warn(message);
+        }
+    }
+
     protected async restore_project_files(jsonContent: any, reference_path: string): Promise<void> {
         const teroshdl_state = jsonContent?.["teroshdl_state"] ?? {};
 
@@ -265,42 +273,73 @@ export class Project_manager extends ConfigManager {
         }
 
         const saved_origins: unknown = teroshdl_state.file_origins;
+        const legacy_file_origins = saved_origins === undefined;
         const origins_by_file = new Map<string, { origins: e_file_origin[]; watcher_paths: string[] }>();
-        if (saved_origins !== undefined) {
-            if (!Array.isArray(saved_origins)) {
-                throw new Error("Invalid saved file origins");
+        const is_valid_origin_entry = (entry: unknown): entry is {
+            name: string;
+            logical_name: string;
+            origins: e_file_origin[];
+            watcher_paths: string[];
+        } => {
+            if (typeof entry !== "object" || entry === null) {
+                return false;
             }
-            for (const entry of saved_origins) {
-                if (typeof entry !== "object" || entry === null ||
-                    typeof entry.name !== "string" || entry.name === "" || typeof entry.logical_name !== "string" ||
-                    !Array.isArray(entry.origins) || !Array.isArray(entry.watcher_paths) ||
-                    !entry.origins.every((origin: unknown) =>
-                        Object.values(e_file_origin).some(value => value === origin)) ||
-                    !entry.watcher_paths.every((watcher_path: unknown) =>
-                        typeof watcher_path === "string" && watcher_path !== "")) {
-                    throw new Error("Invalid saved file origins");
+            const candidate = entry as Record<string, unknown>;
+            return typeof candidate.name === "string" && candidate.name !== "" &&
+                typeof candidate.logical_name === "string" &&
+                Array.isArray(candidate.origins) &&
+                candidate.origins.every((origin: unknown) =>
+                    Object.values(e_file_origin).some(value => value === origin)) &&
+                Array.isArray(candidate.watcher_paths) &&
+                candidate.watcher_paths.every((watcher_path: unknown) =>
+                    typeof watcher_path === "string" && watcher_path !== "");
+        };
+        if (saved_origins !== undefined) {
+            if (!Array.isArray(saved_origins) || !saved_origins.every(is_valid_origin_entry)) {
+                this.warn_restore(`Ignoring invalid saved file origins in project ${this.name}`);
+            } else {
+                for (const entry of saved_origins) {
+                    const name = resolve(dirname(reference_path), entry.name);
+                    const key = JSON.stringify([name, entry.logical_name]);
+                    if (origins_by_file.has(key)) {
+                        this.warn_restore(`Ignoring duplicate saved file origins for ${name}`);
+                        continue;
+                    }
+                    origins_by_file.set(key, {
+                        origins: entry.origins,
+                        watcher_paths: entry.watcher_paths.map(watcher_path =>
+                            resolve(dirname(reference_path), watcher_path))
+                    });
                 }
-                const name = resolve(dirname(reference_path), entry.name);
-                const key = JSON.stringify([name, entry.logical_name]);
-                if (origins_by_file.has(key)) {
-                    throw new Error(`Duplicate saved file origins: ${name}`);
-                }
-                origins_by_file.set(key, {
-                    origins: entry.origins,
-                    watcher_paths: entry.watcher_paths.map((watcher_path: string) =>
-                        resolve(dirname(reference_path), watcher_path))
-                });
             }
         }
 
         // Files
-        for (const file of jsonContent.files) {
+        const saved_files: unknown = jsonContent?.files;
+        if (!Array.isArray(saved_files)) {
+            this.warn_restore(`Ignoring invalid saved files in project ${this.name}`);
+            return;
+        }
+        const restored_files = new Set<string>();
+        for (const file of saved_files) {
+            if (typeof file !== "object" || file === null ||
+                typeof file.name !== "string" ||
+                (file.logical_name !== undefined && typeof file.logical_name !== "string")) {
+                this.warn_restore(`Ignoring invalid saved file in project ${this.name}`);
+                continue;
+            }
             const name = file.name === "" ? "" :
                 file_utils.get_absolute_path(file_utils.get_directory(reference_path), file.name);
 
             const is_include_file = file?.["is_include_file"] ?? false;
             const include_path = file?.["include_path"] ?? "";
             const logical_name = file?.["logical_name"] ?? "";
+            const file_key = JSON.stringify([name, logical_name]);
+            if (restored_files.has(file_key)) {
+                this.warn_restore(`Could not restore file ${name}: The file is duplicated`);
+                continue;
+            }
+            restored_files.add(file_key);
             const is_manual = file?.["is_manual"] ?? true;
             const file_type = file_utils.get_language_from_filepath(name);
             const file_version = file_utils.check_default_version_for_filepath(name, file.file_version);
@@ -318,40 +357,65 @@ export class Project_manager extends ConfigManager {
             if (provenance !== undefined) {
                 const result = this.files.add_contribution({ ...source, ...provenance });
                 if (!result.successful) {
-                    throw new Error(`Invalid saved file origins for ${name}: ${result.msg}`);
+                    this.warn_restore(`Ignoring invalid saved file origins for ${name}: ${result.msg}`);
+                    const fallback = this.add_source(source);
+                    if (!fallback.successful) {
+                        this.warn_restore(`Could not restore file ${name}: ${fallback.msg}`);
+                        continue;
+                    }
                 }
                 origins_by_file.delete(key);
                 this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
             } else {
-                const result = this.add_source(source);
+                const result = legacy_file_origins && !source.is_manual
+                    ? this.files.add_contribution({
+                        ...source,
+                        origins: [e_file_origin.UNKNOWN],
+                        watcher_paths: []
+                    })
+                    : this.add_source(source);
                 if (!result.successful) {
-                    throw new Error(`Could not restore file ${name}: ${result.msg}`);
+                    this.warn_restore(`Could not restore file ${name}: ${result.msg}`);
+                    continue;
                 }
                 this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
             }
         }
-        if (origins_by_file.size > 0) {
-            throw new Error("Saved file origins refer to a missing file");
+        for (const [key] of origins_by_file) {
+            const [_name, logical_name] = JSON.parse(key) as [string, string];
+            this.warn_restore(`Ignoring saved file origins that refer to a missing file: ${_name} (${logical_name})`);
         }
     }
 
     protected async restore_project_watchers(jsonContent: any, reference_path: string): Promise<void> {
         const teroshdl_state = jsonContent?.["teroshdl_state"] ?? {};
-        const watcher_list = jsonContent?.["watchers"] ?? [];
-        watcher_list.forEach((watcher: t_watcher) => {
-            if (watcher.path === "") {
-                throw new Error("Invalid saved watcher path");
+        const watcher_list: unknown = jsonContent?.["watchers"] ?? [];
+        if (!Array.isArray(watcher_list)) {
+            this.warn_restore(`Ignoring invalid saved watchers in project ${this.name}`);
+        } else {
+            const restored_paths = new Set<string>();
+            for (const watcher of watcher_list) {
+                if (typeof watcher !== "object" || watcher === null ||
+                    typeof watcher.path !== "string" || watcher.path === "" ||
+                    !Object.values(e_watcher_type).some(type => type === watcher.watcher_type)) {
+                    this.warn_restore(`Ignoring invalid saved watcher in project ${this.name}`);
+                    continue;
+                }
+                const path = resolve(dirname(reference_path), watcher.path);
+                if (restored_paths.has(path)) {
+                    this.warn_restore(`Ignoring duplicate saved watcher ${watcher.path}`);
+                    continue;
+                }
+                restored_paths.add(path);
+                const result = this.add_file_to_watcher({ ...watcher, path }, false);
+                if (!result.successful) {
+                    this.warn_restore(`Could not restore watcher ${watcher.path}: ${result.msg}`);
+                }
             }
-            const result = this.add_file_to_watcher({
-                ...watcher,
-                path: resolve(dirname(reference_path), watcher.path)
-            }, false);
-            if (!result.successful) {
-                throw new Error(`Could not restore watcher ${watcher.path}: ${result.msg}`);
-            }
-        });
+        }
 
-        if (watcher_list.length > 0 || this.files.get().some(file => (file.watcher_paths?.length ?? 0) > 0)) {
+        if (this.watchers.get().length > 0 ||
+            this.files.get().some(file => (file.watcher_paths?.length ?? 0) > 0)) {
             try {
                 await this.refresh_watchers();
             } catch (error) {
@@ -363,7 +427,24 @@ export class Project_manager extends ConfigManager {
         }
 
         if (Array.isArray(teroshdl_state.visual_order)) {
-            this.files.apply_visual_order(teroshdl_state.visual_order);
+            const absoluteVisualOrder = teroshdl_state.visual_order.map((key: unknown) => {
+                if (typeof key !== "string") {
+                    return "";
+                }
+                try {
+                    const [name, logical_name] = JSON.parse(key) as [unknown, unknown];
+                    if (typeof name !== "string" || typeof logical_name !== "string") {
+                        return "";
+                    }
+                    const absolute_name = name === ""
+                        ? ""
+                        : resolve(dirname(reference_path), name);
+                    return JSON.stringify([absolute_name, logical_name]);
+                } catch {
+                    return "";
+                }
+            }).filter((key: string) => key !== "");
+            this.files.apply_visual_order(absoluteVisualOrder);
             this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
         }
     }
@@ -584,6 +665,19 @@ export class Project_manager extends ConfigManager {
         return result;
     }
 
+    public async move_and_reorder_files(
+        files: { name: string; logical_name: string }[],
+        to_library: string,
+        new_index: number
+    ): Promise<t_action_result> {
+        const result = this.files.move_and_reorder_files(files, to_library, new_index);
+
+        if (result.successful) {
+            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
+        }
+        return result;
+    }
+
     public async reorder_files(names: string[], library: string, new_index: number): Promise<t_action_result> {
         const result = this.files.reorder_files(names, library, new_index);
 
@@ -745,14 +839,22 @@ export class Project_manager extends ConfigManager {
         );
 
         if (reference_path === undefined) {
+            const base_path = this.reference_path === ""
+                ? dirname(this.projectDiskPath)
+                : dirname(this.reference_path);
             (json as any).teroshdl_state = {
                 library_overrides: this.files.get_library_overrides(),
-                visual_order: this.files.get_visual_order(),
+                visual_order: this.files.get_visual_order().map(key => {
+                    const [name, logical_name] = JSON.parse(key) as [string, string];
+                    const relative_name = name === "" ? "" : relative(base_path, name);
+                    return JSON.stringify([relative_name, logical_name]);
+                }),
                 file_origins: this.files.get().filter(file => file.origins !== undefined).map(file => ({
-                    name: file.name,
+                    name: file.name === "" ? "" : relative(base_path, file.name),
                     logical_name: file.logical_name,
                     origins: file.origins,
-                    watcher_paths: file.watcher_paths ?? []
+                    watcher_paths: (file.watcher_paths ?? []).map(watcher_path =>
+                        relative(base_path, watcher_path))
                 }))
             };
         }

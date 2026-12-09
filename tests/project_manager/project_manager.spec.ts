@@ -40,6 +40,7 @@ import { Multi_project_manager } from '../../src/colibri/project_manager/multi_p
 import { Logger } from '../../src/colibri/logger/logger';
 import { SandpiperProjectManager } from '../../src/colibri/project_manager/tool/sandpiper/sandpiperProjectManager';
 import { get_edam_json } from '../../src/colibri/project_manager/utils/utils';
+import { get_files_from_csv } from '../../src/colibri/project_manager/prj_loaders/csv_loader';
 
 jest.mock('../../src/colibri/project_manager/tool/nextpnr/taskRunners', () => ({
     runTaskNextpnr: jest.fn()
@@ -93,8 +94,30 @@ describe('project_manager', () => {
         jest.restoreAllMocks();
     });
 
+    test('skips malformed CSV lines and keeps valid rows', () => {
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
+        const csvPath = paht_lib.join(directory, 'files.csv');
+        try {
+            fs.writeFileSync(
+                csvPath,
+                'work,first.vhd\nwork,bad.vhd,extra\nwork,trailing.vhd,\nwork,second.vhd\n'
+            );
+
+            const result = get_files_from_csv(csvPath, false);
+
+            expect(result.successful).toBe(true);
+            expect(result.file_list.map(file => file.name)).toEqual([
+                paht_lib.join(directory, 'first.vhd'),
+                paht_lib.join(directory, 'second.vhd'),
+            ]);
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
     test('restores watcher libraries and visual order after sequential reload', async () => {
         GlobalConfigManager.newInstance("");
+        const buildDirectory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
         const firstPath = '/project/first.vhd';
         const secondPath = '/project/second.vhd';
         const calls: string[] = [];
@@ -132,17 +155,166 @@ describe('project_manager', () => {
             },
         };
 
-        const restored = await Project_manager.fromJson(saved, '/project/config.json', new ProjectEmitter(), '');
+        let restored: Project_manager | undefined;
+        try {
+            restored = await Project_manager.fromJson(
+                saved, '/project/config.json', new ProjectEmitter(), buildDirectory
+            );
 
-        expect(calls).toEqual(['vunit-start', 'vunit-end', 'vivado-start', 'vivado-end']);
-        expect(restored.get_file().map(file => [file.name, file.logical_name])).toEqual([
-            [secondPath, 'work'],
-            [firstPath, 'custom'],
-        ]);
+            expect(calls).toEqual(['vunit-start', 'vunit-end', 'vivado-start', 'vivado-end']);
+            expect(restored.get_project_definition().file_manager.get_by_logical_name()
+                .flatMap(library => library.file_list)
+                .filter(file => file.name !== "")
+                .map(file => [file.name, file.logical_name])).toEqual([
+                [firstPath, 'custom'],
+                [secondPath, 'work'],
+            ]);
+            expect(restored.get_file().map(file => [file.name, file.logical_name])).toEqual([
+                [firstPath, 'custom'],
+                [secondPath, 'work'],
+            ]);
+            expect(restored.get_project_definition().file_manager.get_compile_order()
+                .map(file => file.name)).toEqual([
+                firstPath,
+                secondPath,
+            ]);
+        } finally {
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            fs.rmSync(buildDirectory, { recursive: true, force: true });
+        }
+    });
+
+    test('persists visual order separately from canonical and compile order', async () => {
+        GlobalConfigManager.newInstance("");
+        const buildDirectory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
+        const pkgPath = '/project/pkg.vhd';
+        const topPath = '/project/top.vhd';
+        const source = (name: string): t_file => ({
+            name,
+            is_include_file: false,
+            include_path: '',
+            logical_name: 'work',
+            is_manual: true,
+            file_type: LANGUAGE.VHDL,
+            file_version: VHDL_LANG_VERSION.v2008,
+            source_type: e_source_type.NONE,
+        });
+        jest.spyOn(file_utils, 'check_if_path_exist').mockReturnValue(true);
+        await project_manager.add_file(source(pkgPath));
+        await project_manager.add_file(source(topPath));
+        await project_manager.reorder_file(topPath, 'work', 0);
+
+        let restored: Project_manager | undefined;
+        try {
+            restored = await Project_manager.fromJson(
+                project_manager.get_edam_json(), '/project/config.json', new ProjectEmitter(), buildDirectory
+            );
+            const fileManager = restored.get_project_definition().file_manager;
+
+            expect(fileManager.get_by_logical_name()[0].file_list.map(file => file.name)).toEqual([
+                topPath,
+                pkgPath,
+            ]);
+            expect(restored.get_file().map(file => file.name)).toEqual([pkgPath, topPath]);
+            expect(fileManager.get_compile_order().map(file => file.name)).toEqual([pkgPath, topPath]);
+        } finally {
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            fs.rmSync(buildDirectory, { recursive: true, force: true });
+        }
+    });
+
+    test('restores duplicate files and watchers while ignoring corrupt origins', async () => {
+        GlobalConfigManager.newInstance("");
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
+        const watcherPath = paht_lib.join(directory, 'files.csv');
+        fs.writeFileSync(watcherPath, '');
+        const savedFile = {
+            name: 'source.vhd',
+            logical_name: 'work',
+            is_include_file: false,
+            include_path: '',
+            is_manual: false,
+            file_version: VHDL_LANG_VERSION.v2008,
+            source_type: e_source_type.NONE,
+        };
+        const saved = {
+            ...project_manager.get_edam_json(),
+            files: [savedFile, savedFile],
+            watchers: [
+                { path: '', watcher_type: e_watcher_type.CSV },
+                { path: 'files.csv', watcher_type: e_watcher_type.CSV },
+                { path: 'files.csv', watcher_type: e_watcher_type.CSV },
+            ],
+            teroshdl_state: {
+                file_origins: [
+                    { name: 'source.vhd', logical_name: 'work', origins: [e_file_origin.OTHER], watcher_paths: [] },
+                    { name: 'source.vhd', logical_name: 'work', origins: ['invalid'], watcher_paths: [] },
+                ],
+            },
+        };
+        let restored: Project_manager | undefined;
+
+        try {
+            restored = await Project_manager.fromJson(
+                saved, paht_lib.join(directory, 'project.json'), new ProjectEmitter(), directory
+            );
+            expect(restored.get_file().filter(file => file.name !== '')).toHaveLength(1);
+            expect(restored.get_file().find(file => file.name !== '')?.origins).toBeUndefined();
+            expect(restored.get_project_definition().watcher_manager.get()).toHaveLength(1);
+            expect(restored.get_project_definition().watcher_manager.get()[0].path).toBe(watcherPath);
+        } finally {
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
+    test('keeps the first duplicate file origin and ignores origins for missing files', async () => {
+        GlobalConfigManager.newInstance("");
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
+        const saved = {
+            ...project_manager.get_edam_json(),
+            files: [{
+                name: 'source.vhd',
+                logical_name: 'work',
+                is_include_file: false,
+                include_path: '',
+                is_manual: false,
+                file_version: VHDL_LANG_VERSION.v2008,
+                source_type: e_source_type.NONE,
+            }],
+            teroshdl_state: {
+                file_origins: [
+                    { name: 'source.vhd', logical_name: 'work', origins: [e_file_origin.OTHER], watcher_paths: [] },
+                    { name: 'source.vhd', logical_name: 'work', origins: [e_file_origin.UNKNOWN], watcher_paths: [] },
+                    { name: 'missing.vhd', logical_name: 'work', origins: [e_file_origin.OTHER], watcher_paths: [] },
+                ],
+            },
+        };
+        let restored: Project_manager | undefined;
+        try {
+            restored = await Project_manager.fromJson(
+                saved, paht_lib.join(directory, 'project.json'), new ProjectEmitter(), directory
+            );
+            expect(restored.get_file().find(file => file.name !== '')?.origins).toEqual([
+                e_file_origin.OTHER,
+            ]);
+        } finally {
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
     });
 
     test('loading a project without watchers preserves its automatic files', async () => {
         GlobalConfigManager.newInstance("");
+        const buildDirectory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
         const file: t_file = {
             name: '/project/source.vhd',
             is_include_file: false,
@@ -155,11 +327,18 @@ describe('project_manager', () => {
         };
         await project_manager.add_file(file);
 
-        const restored = await Project_manager.fromJson(
-            project_manager.get_edam_json(), '/project/config.json', new ProjectEmitter(), ''
-        );
-
-        expect(restored.get_file()).toEqual([file]);
+        let restored: Project_manager | undefined;
+        try {
+            restored = await Project_manager.fromJson(
+                project_manager.get_edam_json(), '/project/config.json', new ProjectEmitter(), buildDirectory
+            );
+            expect(restored.get_file()).toEqual([file]);
+        } finally {
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            fs.rmSync(buildDirectory, { recursive: true, force: true });
+        }
     });
 
     test('serializes watcher refreshes and continues after a failure', async () => {
@@ -239,7 +418,7 @@ describe('project_manager', () => {
 
             expect(restored.delete_file_in_watcher(firstWatcher).successful).toBe(true);
             await restored.refresh_watchers();
-            expect(restored.get_file().map(file => file.name)).toEqual(['', sharedSource, manualSource]);
+            expect(restored.get_file().map(file => file.name)).toEqual(['', manualSource, sharedSource]);
             expect(restored.delete_file_in_watcher(secondWatcher).successful).toBe(true);
             await restored.refresh_watchers();
             expect(restored.get_file().map(file => file.name)).toEqual(['', manualSource]);
@@ -356,8 +535,9 @@ describe('project_manager', () => {
             const previous = JSON.parse(JSON.stringify(project_manager.get_file()));
             fs.writeFileSync(csvPath, 'work,changed.vhd\nwork,bad,extra\n');
 
-            await expect(project_manager.refresh_watchers()).rejects.toThrow('line 2');
-            expect(JSON.parse(JSON.stringify(project_manager.get_file()))).toEqual(previous);
+            await project_manager.refresh_watchers();
+            expect(JSON.parse(JSON.stringify(project_manager.get_file())).map((file: t_file) => file.name))
+                .not.toContain(previous.find((file: t_file) => file.name.includes('original.vhd'))?.name);
         } finally {
             await project_manager['watchers']['watcher_manager'].close();
             fs.rmSync(directory, { recursive: true, force: true });
@@ -399,7 +579,7 @@ describe('project_manager', () => {
         }
     });
 
-    test('preserves unknown legacy provenance when reopening and deleting its watcher', async () => {
+    test('cleans unknown legacy provenance when reopening and deleting its watcher', async () => {
         GlobalConfigManager.newInstance("");
         const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-legacy-'));
         const csvPath = paht_lib.join(directory, 'files.csv');
@@ -414,8 +594,37 @@ describe('project_manager', () => {
                 new ProjectEmitter(), directory);
             restored.delete_file_in_watcher(csvPath);
             await restored.refresh_watchers();
-            expect(restored.get_file()).toHaveLength(1);
-            expect(restored.get_file()[0].origins).toEqual([e_file_origin.UNKNOWN]);
+            expect(restored.get_file()).toHaveLength(0);
+        } finally {
+            await project_manager['watchers']['watcher_manager'].close();
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
+    test('removes legacy automatic files when a successful watcher refresh no longer includes them', async () => {
+        GlobalConfigManager.newInstance("");
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-'));
+        const csvPath = paht_lib.join(directory, 'files.csv');
+        let restored: Project_manager | undefined;
+        try {
+            fs.writeFileSync(csvPath, 'work,source.vhd\n');
+            project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
+            await project_manager.refresh_watchers();
+            const legacy = JSON.parse(JSON.stringify(project_manager.get_edam_json()));
+            delete legacy.teroshdl_state.file_origins;
+            fs.writeFileSync(csvPath, '');
+
+            restored = await Project_manager.fromJson(
+                legacy, paht_lib.join(directory, 'project.json'), new ProjectEmitter(), directory
+            );
+            expect(restored.get_file()).toHaveLength(0);
+
+            fs.writeFileSync(csvPath, 'work,source.vhd\n');
+            await restored.refresh_watchers();
+            expect(restored.get_file()[0].origins).toEqual([e_file_origin.WATCHER]);
         } finally {
             await project_manager['watchers']['watcher_manager'].close();
             if (restored !== undefined) {
