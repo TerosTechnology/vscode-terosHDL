@@ -17,6 +17,9 @@
 // You should have received a copy of the GNU General Public License
 // along with TerosHDL.  If not, see <https://www.gnu.org/licenses/>.
 
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import { Project_manager } from "../../src/colibri/project_manager/project_manager";
 import { GlobalConfigManager } from "../../src/colibri/config/config_manager";
 import { get_default_config } from "../../src/colibri/config/config_declaration";
@@ -199,14 +202,29 @@ describe('ProjectManager Configuration', () => {
     });
 
     it('should save and load configuration successfully', async () => {
-        // Change a config value
-        const originalConfig = projectManager.get_config();
-        originalConfig.general.general.pypath = "my/path";
-        projectManager.set_config(originalConfig);
+        const buildDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teroshdl-'));
+        let newProjectManager: Project_manager | undefined;
+        try {
+            // Change a config value
+            const originalConfig = projectManager.get_config();
+            originalConfig.general.general.pypath = "my/path";
+            projectManager.set_config(originalConfig);
 
-        const newProjectManager = await Project_manager.fromJson(projectManager.get_edam_json(), "", new ProjectEmitter(), "");
+            newProjectManager = await Project_manager.fromJson(
+                projectManager.get_edam_json(),
+                path.join(buildDirectory, 'project.json'),
+                new ProjectEmitter(),
+                buildDirectory
+            );
 
-        expect(newProjectManager.get_config()).toEqual(originalConfig);
+            expect(newProjectManager.get_config()).toEqual(originalConfig);
+        } finally {
+            if (newProjectManager !== undefined) {
+                await newProjectManager['watchers']['watcher_manager'].close();
+            }
+            await projectManager['watchers']['watcher_manager'].close();
+            fs.rmSync(buildDirectory, { recursive: true, force: true });
+        }
     });
 
 });
