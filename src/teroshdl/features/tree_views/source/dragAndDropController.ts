@@ -1,13 +1,9 @@
 import * as vscode from "vscode";
 import * as path_lib from "path";
 import * as element from "./element";
-import { e_project_type } from "colibri/project_manager/common";
+import { create_source_file } from "../utils";
+import { e_project_type, t_file } from "colibri/project_manager/common";
 import { Project_manager } from "colibri/project_manager/project_manager";
-import { e_source_type, t_file } from "colibri/project_manager/common";
-import {
-    get_default_version_for_filepath,
-    get_language_from_filepath
-} from "colibri/utils/file_utils";
 
 const INTERNAL_MIME_TYPE = "application/vnd.code.tree.teroshdl-view-source";
 
@@ -21,15 +17,24 @@ export class SourceDragAndDropController
 
     readonly dropMimeTypes = [
         "text/uri-list",
-        INTERNAL_MIME_TYPE,
-        "text/plain"
+        INTERNAL_MIME_TYPE
     ];
 
     readonly dragMimeTypes = [
         INTERNAL_MIME_TYPE
     ];
 
-    constructor(private project_manager: import("colibri/project_manager/multi_project_manager").Multi_project_manager) {}
+    constructor(
+        private project_manager:
+            import("colibri/project_manager/multi_project_manager").Multi_project_manager
+    ) {}
+
+    private getLibraryFiles(prj: Project_manager, logicalName: string): t_dragged_file[] {
+        return prj.get_project_definition().file_manager.get_by_logical_name()
+            .find(library => library.name === logicalName)?.file_list
+            .filter(file => file.name !== "")
+            .map(file => ({ name: file.name, logical_name: file.logical_name })) ?? [];
+    }
 
     async handleDrag(
         source: readonly element.Source_tree_element[],
@@ -94,7 +99,13 @@ export class SourceDragAndDropController
     ): Promise<void> {
 
         const rawData = await data.asString();
-        const draggedFiles: unknown = JSON.parse(rawData);
+        let draggedFiles: unknown;
+        try {
+            draggedFiles = JSON.parse(rawData);
+        } catch {
+            vscode.window.showErrorMessage("Invalid drag and drop data.");
+            return;
+        }
 
         if (!Array.isArray(draggedFiles) || draggedFiles.length === 0) {
             return;
@@ -112,24 +123,26 @@ export class SourceDragAndDropController
             return;
         }
 
-        const selectedNames = files.map(file => file.name);
+        const selectedKeys = files.map(file =>
+            JSON.stringify([file.name, file.logical_name])
+        );
 
-        if (new Set(selectedNames).size !== selectedNames.length) {
+        if (new Set(selectedKeys).size !== selectedKeys.length) {
             vscode.window.showErrorMessage(
                 "The selection contains files with duplicate names."
             );
             return;
         }
 
-        const projectFiles = prj.get_file();
-
-        // Preserve the original project order of the selected files.
+        const projectFiles = prj.get_project_definition().file_manager
+            .get_by_logical_name()
+            .flatMap(library => library.file_list)
+            .filter(file => file.name !== "");
         const orderedFiles = [...files].sort((a, b) => {
             const indexA = projectFiles.findIndex(file =>
                 file.name === a.name &&
                 file.logical_name === a.logical_name
             );
-
             const indexB = projectFiles.findIndex(file =>
                 file.name === b.name &&
                 file.logical_name === b.logical_name
@@ -137,11 +150,20 @@ export class SourceDragAndDropController
             return indexA - indexB;
         });
 
-        const orderedNames = orderedFiles.map(file => file.name);
-
         // Drop on empty tree: move all selected files to the root library.
         if (target === undefined) {
-            const result = await prj.move_files(files, "");
+            const rootFiles = this.getLibraryFiles(prj, "");
+            const selectedKeysInRoot = new Set(orderedFiles.map(file =>
+                JSON.stringify([file.name, file.logical_name])
+            ));
+            const remainingRootFiles = rootFiles.filter(file =>
+                !selectedKeysInRoot.has(JSON.stringify([file.name, file.logical_name]))
+            );
+            const result = await prj.move_and_reorder_files(
+                orderedFiles,
+                "",
+                remainingRootFiles.length
+            );
 
             if (!result.successful) {
                 vscode.window.showErrorMessage(result.msg);
@@ -153,31 +175,26 @@ export class SourceDragAndDropController
         if (target.contextValue === "library") {
             const targetLibrary = target.get_logical_name();
 
-            const libraryFiles = prj.get_file().filter(file =>
-                file.logical_name === targetLibrary &&
-                file.name !== ""
+            const libraryFiles = this.getLibraryFiles(prj, targetLibrary);
+
+            const selectedKeysInLibrary = new Set(orderedFiles.map(file =>
+                JSON.stringify([file.name, file.logical_name])
+            ));
+
+            const remainingFiles = libraryFiles.filter(file =>
+                !selectedKeysInLibrary.has(
+                    JSON.stringify([file.name, file.logical_name])
+                )
             );
 
-            const remainingFiles = libraryFiles.filter(
-                file => !selectedNames.includes(file.name)
-            );
-
-            const moveResult = await prj.move_files(files, targetLibrary);
-
-            if (!moveResult.successful) {
-                vscode.window.showErrorMessage(moveResult.msg);
-                return;
-            }
-
-            // Move all selected files to the end of the target library.
-            const reorderResult = await prj.reorder_files(
-                orderedNames,
+            const result = await prj.move_and_reorder_files(
+                orderedFiles,
                 targetLibrary,
                 remainingFiles.length
             );
 
-            if (!reorderResult.successful) {
-                vscode.window.showErrorMessage(reorderResult.msg);
+            if (!result.successful) {
+                vscode.window.showErrorMessage(result.msg);
             }
 
             return;
@@ -191,7 +208,7 @@ export class SourceDragAndDropController
         const targetLibrary = target.get_logical_name();
 
         // Do nothing if the drop target is part of the selection.
-        if (files.some(file =>
+        if (orderedFiles.some(file =>
                 file.name === targetName &&
                 file.logical_name === targetLibrary
             )
@@ -200,13 +217,16 @@ export class SourceDragAndDropController
         }
 
         // Calculate the target position before moving the selected files.
-        const libraryFiles = prj.get_file().filter(file =>
-            file.logical_name === targetLibrary &&
-            file.name !== ""
-        );
+        const libraryFiles = this.getLibraryFiles(prj, targetLibrary);
 
-        const remainingFiles = libraryFiles.filter(
-            file => !selectedNames.includes(file.name)
+        const selectedKeysInLibrary = new Set(orderedFiles.map(file =>
+            JSON.stringify([file.name, file.logical_name])
+        ));
+
+        const remainingFiles = libraryFiles.filter(file =>
+            !selectedKeysInLibrary.has(
+                JSON.stringify([file.name, file.logical_name])
+            )
         );
 
         const targetIndex = remainingFiles.findIndex(
@@ -217,30 +237,15 @@ export class SourceDragAndDropController
             return;
         }
 
-        // Insert after the last file when it is used as the drop target.
-        const insertionIndex = targetIndex === remainingFiles.length - 1
-            ? targetIndex + 1
-            : targetIndex;
-
-
-
-        // Move all selected files to the target library.
-        const moveResult = await prj.move_files(files, targetLibrary);
-
-        if (!moveResult.successful) {
-            vscode.window.showErrorMessage(moveResult.msg);
-            return;
-        }
-
         // Insert all selected files immediately before the target.
-        const reorderResult = await prj.reorder_files(
-            orderedNames,
+        const result = await prj.move_and_reorder_files(
+            orderedFiles,
             targetLibrary,
-            insertionIndex
+            targetIndex
         );
 
-        if (!reorderResult.successful) {
-            vscode.window.showErrorMessage(reorderResult.msg);
+        if (!result.successful) {
+            vscode.window.showErrorMessage(result.msg);
         }
     }
 
@@ -274,6 +279,8 @@ export class SourceDragAndDropController
             }
         }
 
+        const filesToAdd: t_file[] = [];
+        const pendingKeys = new Set<string>();
         for (const uri of uris) {
             const sourcePath = uri.fsPath;
 
@@ -296,23 +303,25 @@ export class SourceDragAndDropController
                 continue;
             }
 
-            const file: t_file = {
-                name: path_lib.normalize(sourcePath),
-                is_include_file: false,
-                include_path: "",
-                logical_name: targetLibrary,
-                is_manual: true,
-                file_type: get_language_from_filepath(sourcePath),
-                file_version: get_default_version_for_filepath(sourcePath),
-                source_type: e_source_type.NONE
-            };
-
-            const result = await prj.add_file(file);
-
-            if (!result.successful) {
+            const file = create_source_file(sourcePath, targetLibrary);
+            const key = JSON.stringify([file.name, file.logical_name]);
+            const existing = prj.get_file().find(item =>
+                item.name === file.name && item.logical_name === file.logical_name
+            );
+            if (pendingKeys.has(key) || existing?.is_manual) {
                 vscode.window.showWarningMessage(
-                    `Could not add ${path_lib.basename(sourcePath)}: ${result.msg}`
+                    `Could not add ${path_lib.basename(sourcePath)}: The file is duplicated`
                 );
+                continue;
+            }
+            pendingKeys.add(key);
+            filesToAdd.push(file);
+        }
+
+        if (filesToAdd.length > 0) {
+            const result = await prj.add_file_from_array(filesToAdd);
+            if (!result.successful) {
+                vscode.window.showWarningMessage(`Could not add external files: ${result.msg}`);
             }
         }
     }
