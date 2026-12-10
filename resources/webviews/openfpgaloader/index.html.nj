@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src {{cspSource}}; style-src 'unsafe-inline' {{cspSource}}; script-src 'unsafe-inline' {{cspSource}};">
     <title>OpenFPGALoader</title>
     <link rel="stylesheet" href="{{ root }}/style.css">
-    <script type="module" src="https://unpkg.com/@vscode/webview-ui-toolkit"></script>
+    <script type="module" src="{{ root }}/wb/webviewOpenFPGALoader.js"></script>
 </head>
 <body class="vscode-theme">
     <div class="container">

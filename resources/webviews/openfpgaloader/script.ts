@@ -4,7 +4,14 @@ import {
     vsCodeTextField,
     vsCodeCheckbox,
     vsCodeSelect
-} from "https://unpkg.com/@vscode/webview-ui-toolkit";
+} from "@vscode/webview-ui-toolkit";
+
+provideVSCodeDesignSystem().register(
+    vsCodeButton(),
+    vsCodeTextField(),
+    vsCodeCheckbox(),
+    vsCodeSelect()
+);
 
 provideVSCodeDesignSystem().register(
     vsCodeButton(),
