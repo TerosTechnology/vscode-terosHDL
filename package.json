@@ -397,6 +397,12 @@
                         
                 ,{
                     "when": "resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == vhdl",
+                    "command": "teroshdl.openfpgaloader",
+                    "group": "navigation"
+                }
+                        
+                ,{
+                    "when": "resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == vhdl",
                     "command": "teroshdl.state_machine.viewer",
                     "group": "navigation"
                 }
@@ -739,6 +745,14 @@
                 "title": "TerosHDL: Generate template"
             }, 
             {
+                "command": "teroshdl.openfpgaloader",
+                "icon": {
+                    "light": "resources/icon/light/device.svg",
+                    "dark": "resources/icon/dark/device.svg"
+                },
+                "title": "OpenFPGALoader"
+            }, 
+            {
                 "command": "teroshdl.state_machine.viewer",
                 "icon": {
                     "light": "resources/icon/light/state-machine.svg",
@@ -769,18 +783,6 @@
                     "dark": "resources/icon/dark/book.svg"
                 },
                 "title": "Module documentation preview"
-            },
-            {
-                "command": "teroshdl.devices.detect",
-                "title": "TerosHDL: Detect OpenFPGALoader Devices"
-            },
-            {
-                "command": "teroshdl.devices.load_bitstream",
-                "title": "TerosHDL: Load OpenFPGALoader Bitstream"
-            },
-            {
-                "command": "teroshdl.go_to_parent",
-                "title": "Go to parent file"
             }
         ],
         "languages": [
