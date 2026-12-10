@@ -19,7 +19,7 @@
 
 import * as vscode from 'vscode';
 import {spawn} from 'child_process';
-import { Base_webview } from '../web';
+import { Base_webview } from './web';
 import { Multi_project_manager } from 'colibri/project_manager/multi_project_manager';
 import * as path_lib from 'path';
 import { globalLogger } from '../../logger';
@@ -36,12 +36,10 @@ export class Comander {
 
     private manager: Multi_project_manager;
     private report_webview: Base_webview;
-    private openfpgaloader_webview: OpenFPGALoader_webview_manager;
 
     constructor(context: vscode.ExtensionContext, manager: Multi_project_manager, openfpgaloader_manager: OpenFPGALoaderManager) {
         this.manager = manager;
-        this.report_webview = new Base_webview(context, manager, '', '', '');
-        this.openfpgaloader_webview = new OpenFPGALoader_webview_manager(context, manager, openfpgaloader_manager);
+        this.report_webview = new Base_webview(context);
     }
 
 
@@ -49,11 +47,6 @@ export class Comander {
         vscode.commands.registerCommand("teroshdl.open", (ags) => this.open_file(ags));
         vscode.commands.registerCommand("teroshdl.waveform", (ags) => this.open_waveform(ags));
         vscode.commands.registerCommand("teroshdl.openwebview", (ags) => this.open_webview(ags, this.report_webview));
-        vscode.commands.registerCommand("teroshdl.openfpgaloader", (ags) => this.open_fpgaloader(ags));
-    }
-
-    private open_fpgaloader(args: any) {
-        this.openfpgaloader_webview.create_webview(args);
     }
 
     private open_file(args: vscode.Uri) {
