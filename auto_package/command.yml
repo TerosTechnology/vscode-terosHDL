@@ -274,6 +274,11 @@
   icon: file-code
   where: ["editor/title"]
 
+- name: openfpgaloader
+  title: "OpenFPGALoader"
+  icon: device
+  where: ["editor/title"]
+
 - name: state_machine.viewer
   title: State machine viewer
   icon: state-machine
