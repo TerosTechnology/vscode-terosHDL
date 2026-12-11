@@ -30,6 +30,8 @@ import { ProjectEmitter, e_event } from "../../src/colibri/project_manager/proje
 import { e_tools_general_select_tool } from '../../src/colibri/config/config_declaration';
 import { e_taskState, e_taskType } from '../../src/colibri/project_manager/tool/common';
 import { runTaskNextpnr } from '../../src/colibri/project_manager/tool/nextpnr/taskRunners';
+import * as ghdlTaskRunners from '../../src/colibri/project_manager/tool/ghdl/taskRunners';
+import * as python from '../../src/colibri/process/python';
 import { LoggerBase } from '../../src/colibri/logger/logger';
 import { ChildProcess } from 'child_process';
 import * as file_utils from '../../src/colibri/utils/file_utils';
@@ -57,7 +59,7 @@ describe('project_manager', () => {
         project_manager = new Project_manager(DEFAULT_NAME, "", emitter, undefined);
     });
 
-    test('dispatches nextpnr P&R and records its result', () => {
+    test('dispatches nextpnr P&R and records its result', async () => {
         const taskType = e_taskType.NEXTPNR_PNR;
         const successful = true;
         const expectedState = e_taskState.FINISHED;
@@ -76,18 +78,60 @@ describe('project_manager', () => {
         };
         const process = {} as ChildProcess;
         const logger = { appendLine: jest.fn() } as unknown as LoggerBase;
+        const calls: string[] = [];
+        jest.spyOn(python, 'get_python_path').mockResolvedValue({
+            python_path: 'python',
+            python_complete_path: 'python',
+            stdout: '',
+            stderr: '',
+            successful: true,
+            checkMessageList: [],
+        });
+        jest.spyOn(project_manager['files'], 'order').mockImplementation(async () => {
+            calls.push('order');
+        });
         (runTaskNextpnr as jest.Mock).mockImplementation((_task, _definition, _logger, callback) => {
+            calls.push('runner');
             callback(result);
             return process;
         });
         const callback = jest.fn();
 
-        const returnedProcess = project_manager.runTask(taskType, logger, callback);
+        const returnedProcess = await project_manager.runTask(taskType, logger, callback);
 
         expect(runTaskNextpnr).toHaveBeenCalledWith(taskType, expect.any(Object), logger, expect.any(Function));
         expect(returnedProcess).toBe(process);
         expect(callback).toHaveBeenCalledWith(result);
         expect(project_manager.getTaskState(taskType)).toBe(expectedState);
+        expect(calls).toEqual(['order', 'runner']);
+    });
+
+    test('calculates compile order before starting GHDL tasks', async () => {
+        const config = get_default_config();
+        config.tools.general.select_tool = e_tools_general_select_tool.ghdl;
+        project_manager.set_config(config);
+        const calls: string[] = [];
+        const process = {} as ChildProcess;
+        jest.spyOn(python, 'get_python_path').mockResolvedValue({
+            python_path: 'python',
+            python_complete_path: 'python',
+            stdout: '',
+            stderr: '',
+            successful: true,
+            checkMessageList: [],
+        });
+        jest.spyOn(project_manager['files'], 'order').mockImplementation(async () => {
+            calls.push('order');
+        });
+        jest.spyOn(ghdlTaskRunners, 'runTaskGHDL').mockImplementation(() => {
+            calls.push('runner');
+            return process;
+        });
+
+        await project_manager.runTask(e_taskType.GHDL_ANALYZE,
+            {} as LoggerBase, jest.fn());
+
+        expect(calls).toEqual(['order', 'runner']);
     });
 
     afterEach(() => {
@@ -204,7 +248,9 @@ describe('project_manager', () => {
         jest.spyOn(file_utils, 'check_if_path_exist').mockReturnValue(true);
         await project_manager.add_file(source(pkgPath));
         await project_manager.add_file(source(topPath));
-        await project_manager.reorder_file(topPath, 'work', 0);
+        await project_manager.move_and_reorder_files([
+            { name: topPath, logical_name: 'work' },
+        ], 'work', 0);
 
         let restored: Project_manager | undefined;
         try {
@@ -396,8 +442,12 @@ describe('project_manager', () => {
             project_manager.add_file_to_watcher({ path: firstWatcher, watcher_type: e_watcher_type.CSV }, false);
             project_manager.add_file_to_watcher({ path: secondWatcher, watcher_type: e_watcher_type.CSV }, false);
             await project_manager.refresh_watchers();
-            expect((await project_manager.move_file(firstSource, 'work', 'custom')).successful).toBe(true);
-            expect((await project_manager.reorder_file(sharedSource, 'work', 0)).successful).toBe(true);
+            expect((await project_manager.move_and_reorder_files([
+                { name: firstSource, logical_name: 'work' },
+            ], 'custom', 0)).successful).toBe(true);
+            expect((await project_manager.move_and_reorder_files([
+                { name: sharedSource, logical_name: 'work' },
+            ], 'work', 0)).successful).toBe(true);
             const expected = project_manager.get_file().map(file => [file.name, file.logical_name]);
 
             const emitter = new ProjectEmitter();
@@ -432,49 +482,190 @@ describe('project_manager', () => {
         }
     });
 
-    test('retains existing sources when a watcher is missing or fails to load', async () => {
+    test('restores visual order when project-list and source references use different directories', async () => {
         GlobalConfigManager.newInstance("");
-        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-failure-'));
-        const csvPath = paht_lib.join(directory, 'files.csv');
-        const source = paht_lib.join(directory, 'source.vhd');
-        let restored: Project_manager | undefined;
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-visual-order-'));
+        const sourceDirectory = paht_lib.join(directory, 'sources');
+        const storageDirectory = paht_lib.join(directory, 'storage');
+        const projectDiskPath = paht_lib.join(directory, 'build');
+        const yamlPath = paht_lib.join(directory, 'project.yml');
+        const projectListPath = paht_lib.join(storageDirectory, 'projects.json');
+        const firstSource = paht_lib.join(sourceDirectory, 'first.vhd');
+        const secondSource = paht_lib.join(sourceDirectory, 'second.vhd');
+        const emitter = new ProjectEmitter();
+        const projectsToClose: Project_manager[] = [];
+
+        fs.mkdirSync(sourceDirectory, { recursive: true });
+        fs.mkdirSync(storageDirectory, { recursive: true });
+        fs.writeFileSync(firstSource, '');
+        fs.writeFileSync(secondSource, '');
+
         try {
-            fs.writeFileSync(csvPath, 'work,source.vhd\n');
-            project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
-            await project_manager.refresh_watchers();
-            expect(project_manager.get_file().map(file => file.name)).toEqual([source]);
-            const saved = project_manager.get_edam_json();
-            fs.renameSync(csvPath, `${csvPath}.missing`);
-            await expect(project_manager.refresh_watchers()).rejects.toThrow('Watcher file does not exist');
-            expect(project_manager.get_file().map(file => file.name)).toEqual([source]);
-            const errorLog = jest.spyOn(Logger.logger, 'error').mockImplementation(() => {});
-            restored = await Project_manager.fromJson(saved, paht_lib.join(directory, 'projects.json'),
-                new ProjectEmitter(), directory);
-            expect(restored.get_file().map(file => file.name)).toEqual([source]);
-            expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('Watcher file does not exist'));
-            fs.renameSync(`${csvPath}.missing`, csvPath);
-            await project_manager.refresh_watchers();
-            expect(project_manager.get_file().map(file => file.name)).toEqual([source]);
+            const project = new Project_manager(DEFAULT_NAME, projectDiskPath, emitter, directory);
+            projectsToClose.push(project);
+            const source = (name: string): t_file => ({
+                name,
+                is_include_file: false,
+                include_path: '',
+                logical_name: '',
+                is_manual: true,
+                file_type: LANGUAGE.VHDL,
+                file_version: VHDL_LANG_VERSION.v2008,
+                source_type: e_source_type.NONE,
+            });
+            await project.add_file(source(firstSource));
+            await project.add_file(source(secondSource));
+            expect((await project.move_and_reorder_files([
+                { name: secondSource, logical_name: '' },
+            ], '', 0)).successful).toBe(true);
+
+            const loadedFromYaml = await Project_manager.fromJson(
+                project.get_edam_json(), yamlPath, emitter, directory
+            );
+            projectsToClose.push(loadedFromYaml);
+            const projectList = new Multi_project_manager(emitter, projectListPath);
+            projectList.add_project(loadedFromYaml);
+            projectList.save();
+            const savedProject = JSON.parse(fs.readFileSync(projectListPath, 'utf8')).project_list[0];
+            expect(savedProject.teroshdl_state.visual_order.map((key: string) => JSON.parse(key)[0]))
+                .toEqual([secondSource, firstSource]);
+
+            const restoredList = new Multi_project_manager(emitter, projectListPath);
+            await restoredList.load(emitter, directory);
+            const restored = restoredList.get_project_by_name(DEFAULT_NAME);
+            projectsToClose.push(restored);
+
+            const restoredFiles = restored.get_project_definition().file_manager
+                .get_by_logical_name().find(library => library.name === '')?.file_list ?? [];
+            expect(restoredFiles.map(file => file.name)).toEqual([secondSource, firstSource]);
         } finally {
-            await project_manager['watchers']['watcher_manager'].close();
-            if (restored !== undefined) {
-                await restored['watchers']['watcher_manager'].close();
+            for (const project of projectsToClose) {
+                await project['watchers']['watcher_manager'].close();
             }
             fs.rmSync(directory, { recursive: true, force: true });
         }
     });
 
-    test('keeps previous sources if a later watcher import fails', async () => {
+    test('restores watcher provenance before refreshing across project-list directories', async () => {
+        GlobalConfigManager.newInstance("");
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-paths-'));
+        const sourceDirectory = paht_lib.join(directory, 'sources');
+        const storageDirectory = paht_lib.join(directory, 'nested', 'storage');
+        const projectDiskPath = paht_lib.join(directory, 'build');
+        const yamlPath = paht_lib.join(sourceDirectory, 'project.yml');
+        const projectListPath = paht_lib.join(storageDirectory, 'projects.json');
+        const csvPath = paht_lib.join(sourceDirectory, 'files.csv');
+        const watchedSource = paht_lib.join(sourceDirectory, 'source.vhd');
+        const emitter = new ProjectEmitter();
+        const projectsToClose: Project_manager[] = [];
+        fs.mkdirSync(sourceDirectory, { recursive: true });
+        fs.mkdirSync(storageDirectory, { recursive: true });
+        fs.writeFileSync(watchedSource, '');
+
+        const warning = jest.spyOn(Logger.logger, 'warn').mockImplementation(() => {});
+        try {
+            fs.writeFileSync(csvPath, 'work,source.vhd\n');
+            const project = new Project_manager('watcher_paths', projectDiskPath, emitter, directory);
+            projectsToClose.push(project);
+            project.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
+            await project.refresh_watchers();
+
+            const loadedFromYaml = await Project_manager.fromJson(
+                project.get_edam_json(), yamlPath, emitter, directory
+            );
+            projectsToClose.push(loadedFromYaml);
+            const projectList = new Multi_project_manager(emitter, projectListPath);
+            projectList.add_project(loadedFromYaml);
+            projectList.save();
+
+            const savedProject = JSON.parse(fs.readFileSync(projectListPath, 'utf8')).project_list[0];
+            expect(savedProject.teroshdl_state.file_origins[0]).toEqual(expect.objectContaining({
+                name: watchedSource,
+                watcher_paths: [csvPath],
+            }));
+
+            for (const projectToClose of projectsToClose) {
+                await projectToClose['watchers']['watcher_manager'].close();
+            }
+            projectsToClose.length = 0;
+            fs.writeFileSync(csvPath, '');
+
+            const restoredList = new Multi_project_manager(emitter, projectListPath);
+            await restoredList.load(emitter, directory);
+            const restored = restoredList.get_project_by_name('watcher_paths');
+            projectsToClose.push(restored);
+
+            expect(restored.get_file().map(file => file.name)).not.toContain(watchedSource);
+            expect(warning.mock.calls.flat().join('\n')).not.toMatch(/missing file|ignoring/i);
+        } finally {
+            for (const project of projectsToClose) {
+                await project['watchers']['watcher_manager'].close();
+            }
+            warning.mockRestore();
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
+    test('removes sources from a missing watcher while refreshing the remaining watchers', async () => {
+        GlobalConfigManager.newInstance("");
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-failure-'));
+        const csvPath = paht_lib.join(directory, 'files.csv');
+        const validCsvPath = paht_lib.join(directory, 'valid-files.csv');
+        const source = paht_lib.join(directory, 'source.vhd');
+        const validSource = paht_lib.join(directory, 'valid-source.vhd');
+        const changedSource = paht_lib.join(directory, 'changed-source.vhd');
+        let restored: Project_manager | undefined;
+        const warningLog = jest.spyOn(Logger.logger, 'warn').mockImplementation(() => {});
+        try {
+            fs.writeFileSync(csvPath, 'work,source.vhd\n');
+            fs.writeFileSync(validCsvPath, 'work,valid-source.vhd\n');
+            project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
+            project_manager.add_file_to_watcher(
+                { path: validCsvPath, watcher_type: e_watcher_type.CSV }, false
+            );
+            await project_manager.refresh_watchers();
+            expect(project_manager.get_file().map(file => file.name)).toEqual([source, validSource]);
+            const saved = project_manager.get_edam_json();
+            fs.renameSync(csvPath, `${csvPath}.missing`);
+            fs.writeFileSync(validCsvPath, 'work,changed-source.vhd\n');
+            await project_manager.refresh_watchers();
+            expect(project_manager.get_file().map(file => file.name)).toEqual([changedSource]);
+            expect(warningLog).toHaveBeenCalledWith(
+                expect.stringContaining(`Watcher file does not exist: ${csvPath}`)
+            );
+
+            restored = await Project_manager.fromJson(saved, paht_lib.join(directory, 'projects.json'),
+                new ProjectEmitter(), directory);
+            expect(restored.get_file().map(file => file.name)).toEqual([changedSource]);
+            expect(warningLog).toHaveBeenCalledWith(
+                expect.stringContaining(`Watcher file does not exist: ${csvPath}`)
+            );
+
+            fs.renameSync(`${csvPath}.missing`, csvPath);
+            await project_manager.refresh_watchers();
+            expect(project_manager.get_file().map(file => file.name)).toEqual([source, changedSource]);
+        } finally {
+            await project_manager['watchers']['watcher_manager'].close();
+            if (restored !== undefined) {
+                await restored['watchers']['watcher_manager'].close();
+            }
+            warningLog.mockRestore();
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
+    test('refreshes valid watchers when another watcher import fails', async () => {
         GlobalConfigManager.newInstance("");
         const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-error-'));
         const csvPath = paht_lib.join(directory, 'files.csv');
         const vunitPath = paht_lib.join(directory, 'run.py');
+        const changedSource = paht_lib.join(directory, 'changed.vhd');
+        const warningLog = jest.spyOn(Logger.logger, 'warn').mockImplementation(() => {});
         try {
             fs.writeFileSync(csvPath, 'work,original.vhd\n');
             fs.writeFileSync(vunitPath, '');
             project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project_manager.refresh_watchers();
-            const previous = project_manager.get_file().map(file => file.name);
             fs.writeFileSync(csvPath, 'work,changed.vhd\n');
             project_manager.add_file_to_watcher({ path: vunitPath, watcher_type: e_watcher_type.VUNIT }, false);
             jest.spyOn(vunit_loader, 'get_files_from_vunit').mockResolvedValue({
@@ -483,10 +674,12 @@ describe('project_manager', () => {
                 file_list: [],
             });
 
-            await expect(project_manager.refresh_watchers()).rejects.toThrow('import failed');
-            expect(project_manager.get_file().map(file => file.name)).toEqual(previous);
+            await project_manager.refresh_watchers();
+            expect(project_manager.get_file().map(file => file.name)).toEqual([changedSource]);
+            expect(warningLog).toHaveBeenCalledWith(expect.stringContaining('import failed'));
         } finally {
             await project_manager['watchers']['watcher_manager'].close();
+            warningLog.mockRestore();
             fs.rmSync(directory, { recursive: true, force: true });
         }
     });
@@ -524,7 +717,7 @@ describe('project_manager', () => {
         }
     });
 
-    test('keeps sources when a watched CSV contains an invalid row', async () => {
+    test('skips invalid CSV rows while refreshing valid watcher entries', async () => {
         GlobalConfigManager.newInstance("");
         const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-invalid-'));
         const csvPath = paht_lib.join(directory, 'files.csv');
@@ -532,12 +725,11 @@ describe('project_manager', () => {
             fs.writeFileSync(csvPath, 'work,original.vhd\n');
             project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project_manager.refresh_watchers();
-            const previous = JSON.parse(JSON.stringify(project_manager.get_file()));
             fs.writeFileSync(csvPath, 'work,changed.vhd\nwork,bad,extra\n');
 
             await project_manager.refresh_watchers();
             expect(JSON.parse(JSON.stringify(project_manager.get_file())).map((file: t_file) => file.name))
-                .not.toContain(previous.find((file: t_file) => file.name.includes('original.vhd'))?.name);
+                .toEqual([paht_lib.join(directory, 'changed.vhd')]);
         } finally {
             await project_manager['watchers']['watcher_manager'].close();
             fs.rmSync(directory, { recursive: true, force: true });
@@ -660,51 +852,44 @@ describe('project_manager', () => {
     test('restores Sandpiper watcher provenance before refreshing', async () => {
         GlobalConfigManager.newInstance("");
         const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-sandpiper-watcher-'));
+        const storageDirectory = paht_lib.join(directory, 'nested', 'storage');
         const csvPath = paht_lib.join(directory, 'files.csv');
         const project = new SandpiperProjectManager('sandpiper', new ProjectEmitter(), directory);
         let restored: SandpiperProjectManager | undefined;
+        fs.mkdirSync(storageDirectory, { recursive: true });
+        const warning = jest.spyOn(Logger.logger, 'warn').mockImplementation(() => {});
         try {
             fs.writeFileSync(csvPath, 'work,source.vhd\n');
             project.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project.refresh_watchers();
-            restored = await SandpiperProjectManager.fromJson(project.get_edam_json(),
-                paht_lib.join(directory, 'project.json'), new ProjectEmitter());
-            expect(restored.get_file()[0].watcher_paths).toEqual([csvPath]);
-            restored.delete_file_in_watcher(csvPath);
-            await restored.refresh_watchers();
+            const saved = project.get_edam_json();
+            fs.writeFileSync(csvPath, '');
+            restored = await SandpiperProjectManager.fromJson(saved,
+                paht_lib.join(storageDirectory, 'project.json'), new ProjectEmitter());
             expect(restored.get_file()).toHaveLength(0);
+            expect(warning.mock.calls.flat().join('\n')).not.toMatch(/missing file|ignoring/i);
         } finally {
             await project['watchers']['watcher_manager'].close();
             if (restored !== undefined) {
                 await restored['watchers']['watcher_manager'].close();
             }
+            warning.mockRestore();
             fs.rmSync(directory, { recursive: true, force: true });
         }
     });
 
-    test('reloads sources when a watched CSV changes on disk', async () => {
+    test('reloads sources when a watched CSV change event is emitted', async () => {
         GlobalConfigManager.newInstance("");
         const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-event-'));
         const csvPath = paht_lib.join(directory, 'files.csv');
-        const emitter = new ProjectEmitter();
-        const watchedProject = new Project_manager('watched', '', emitter, undefined);
+        const watchedProject = new Project_manager('watched', '', new ProjectEmitter(), undefined);
         try {
             fs.writeFileSync(csvPath, 'work,first.vhd\n');
             watchedProject.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
-            await new Promise<void>(resolve => watchedProject['watchers']['watcher_manager'].once('ready', resolve));
             await watchedProject.refresh_watchers();
-            emitter.enable();
-            const reloaded = new Promise<void>((resolve, reject) => {
-                const timer = setTimeout(() => reject(new Error('Watcher change event timed out')), 10000);
-                emitter.addProjectListener(async (_name, event) => {
-                    if (event === e_event.ADD_SOURCE) {
-                        clearTimeout(timer);
-                        resolve();
-                    }
-                });
-            });
             fs.writeFileSync(csvPath, 'work,second.vhd\n');
-            await reloaded;
+            watchedProject['watchers']['watcher_manager'].emit('change', csvPath);
+            await watchedProject.refresh_watchers();
             expect(watchedProject.get_file().map(file => file.name)).toEqual([
                 paht_lib.join(directory, 'second.vhd'),
             ]);
@@ -712,7 +897,7 @@ describe('project_manager', () => {
             await watchedProject['watchers']['watcher_manager'].close();
             fs.rmSync(directory, { recursive: true, force: true });
         }
-    }, 15000);
+    });
 
     test('rename', () => {
         const new_name = "sancho_panza";

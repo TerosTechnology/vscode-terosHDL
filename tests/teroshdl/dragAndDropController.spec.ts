@@ -1,12 +1,17 @@
 const showWarningMessage = jest.fn();
 const showErrorMessage = jest.fn();
 const stat = jest.fn();
+const createTreeView = jest.fn(() => ({ selection: [] as unknown[], dispose: jest.fn() }));
+const registerCommand = jest.fn();
 
 jest.mock('vscode', () => ({
     window: {
         showWarningMessage,
-        showErrorMessage
+        showErrorMessage,
+        createTreeView,
+        registerFileDecorationProvider: jest.fn()
     },
+    commands: { registerCommand },
     workspace: {
         fs: { stat }
     },
@@ -28,6 +33,10 @@ jest.mock('vscode', () => ({
     TreeItemCollapsibleState: {
         None: 0,
         Collapsed: 1
+    },
+    EventEmitter: class {
+        event = jest.fn();
+        fire = jest.fn();
     },
     DataTransferItem: class {
         constructor(private readonly value: string) {}
@@ -51,6 +60,7 @@ import { Project_manager } from '../../src/colibri/project_manager/project_manag
 import { ProjectEmitter } from '../../src/colibri/project_manager/projectEmitter';
 import { SourceDragAndDropController } from '../../src/teroshdl/features/tree_views/source/dragAndDropController';
 import { Source_tree_element } from '../../src/teroshdl/features/tree_views/source/element';
+import { Source_manager } from '../../src/teroshdl/features/tree_views/source/manager';
 
 const INTERNAL_MIME_TYPE = 'application/vnd.code.tree.teroshdl-view-source';
 
@@ -161,11 +171,12 @@ describe('SourceDragAndDropController', () => {
         })]);
     });
 
-    it('moves an internal selection dropped into empty space to the end of the root library', async () => {
+    it('does not move an internal selection dropped into empty space', async () => {
         await addFiles(
             createFile('/tmp/root.vhd', ''),
             createFile('/tmp/moved.vhd', 'work')
         );
+        const before = getFiles();
 
         await drop(
             undefined,
@@ -173,9 +184,53 @@ describe('SourceDragAndDropController', () => {
             JSON.stringify([{ name: '/tmp/moved.vhd', logical_name: 'work' }])
         );
 
-        expect(project.get_project_definition().file_manager.get_by_logical_name()[0]
-            .file_list.map(file => file.name)).toEqual(['/tmp/root.vhd', '/tmp/moved.vhd']);
-        expect(getFiles().find(file => file.name === '/tmp/moved.vhd')?.logical_name).toBe('');
+        expect(getFiles()).toEqual(before);
+    });
+
+    it('deletes all selected sources from the source tree command', async () => {
+        await addFiles(
+            createFile('/tmp/first.vhd', 'work'),
+            createFile('/tmp/second.vhd', 'work')
+        );
+        const projects = new Multi_project_manager(new ProjectEmitter());
+        projects.add_project(project);
+        projects.set_selected_project(project);
+        const sourceManager = new Source_manager(
+            { subscriptions: [] } as unknown as vscode.ExtensionContext,
+            projects
+        );
+        const first = target('source', '/tmp/first.vhd', 'work');
+        const second = target('source', '/tmp/second.vhd', 'work');
+        const deleteSourceCommand = registerCommand.mock.calls.find(([name]) =>
+            name === 'teroshdl.view.source.delete_source'
+        )?.[1] as (item: Source_tree_element, selectedItems?: Source_tree_element[]) => Promise<void>;
+
+        await deleteSourceCommand(first, [first, second]);
+
+        expect(getFiles()).toEqual([]);
+    });
+
+    it('deletes all selected libraries from the source tree command', async () => {
+        await addFiles(
+            createFile('/tmp/first.vhd', 'first-library'),
+            createFile('/tmp/second.vhd', 'second-library')
+        );
+        const projects = new Multi_project_manager(new ProjectEmitter());
+        projects.add_project(project);
+        projects.set_selected_project(project);
+        new Source_manager(
+            { subscriptions: [] } as unknown as vscode.ExtensionContext,
+            projects
+        );
+        const first = target('library', 'first-library', 'first-library');
+        const second = target('library', 'second-library', 'second-library');
+        const deleteLibraryCommand = registerCommand.mock.calls.find(([name]) =>
+            name === 'teroshdl.view.source.delete_library'
+        )?.[1] as (item: Source_tree_element, selectedItems?: Source_tree_element[]) => Promise<void>;
+
+        await deleteLibraryCommand(first, [first, second]);
+
+        expect(getFiles()).toEqual([]);
     });
 
     it('warns and skips an external directory', async () => {
