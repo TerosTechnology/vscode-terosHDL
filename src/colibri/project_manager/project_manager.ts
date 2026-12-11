@@ -112,12 +112,12 @@ export class Project_manager extends ConfigManager {
         this.watchers = new manager_watcher.Watcher_manager(() => this.with_source_update(async () => {
             const importedFiles: { file: t_file; watcher_path: string }[] = [];
             for (const watcher of this.watchers.get().map(item => ({ ...item }))) {
-                if (!file_utils.check_if_path_exist(watcher.path)) {
-                    throw new Error(`Watcher file does not exist: ${watcher.path}`);
-                }
-
                 this.emitterProject.emitEvent(this.name, e_event.WATCHER_LOADING);
                 try {
+                    if (!file_utils.check_if_path_exist(watcher.path)) {
+                        throw new Error(`Watcher file does not exist: ${watcher.path}`);
+                    }
+
                     let result;
                     if (watcher.watcher_type === e_watcher_type.CSV) {
                         result = get_files_from_csv(watcher.path, false);
@@ -135,6 +135,8 @@ export class Project_manager extends ConfigManager {
                         throw new Error(`Could not load watcher ${watcher.path}: ${result.msg}`);
                     }
                     importedFiles.push(...result.file_list.map(file => ({ file, watcher_path: watcher.path })));
+                } catch (error) {
+                    this.warn_restore(`Could not refresh watcher ${watcher.path}: ${String(error)}`);
                 }
                 finally {
                     this.emitterProject.emitEvent(this.name, e_event.WATCHER_FINISHED);
