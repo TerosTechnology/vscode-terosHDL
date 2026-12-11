@@ -102,12 +102,12 @@ export class Tree_view_manager {
             vscode.commands.executeCommand('teroshdl.configuration.refresh');
         }
 
+        multi_manager.save();
         for (const view of viewList) {
             if (view.getRefreshEventList().includes(eventType)) {
                 await view.refresh_tree();
             }
         }
-        multi_manager.save();
     }
 
     private async refreshToml(projectName: string, eventType: e_event): Promise<void> {

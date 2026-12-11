@@ -105,19 +105,23 @@ export async function add_sources_from_open_dialog(prj: Project_manager, logical
 
     const fileDefinitionList: t_file[] = [];
     for (const source_path of source_path_list) {
-        const f: t_file = {
-            name: source_path,
-            is_include_file: false,
-            include_path: "",
-            logical_name: logical_name,
-            is_manual: true,
-            file_type: get_language_from_filepath(source_path),
-            file_version: get_default_version_for_filepath(source_path),
-            source_type: e_source_type.NONE,
-        };
+        const f = create_source_file(source_path, logical_name);
         fileDefinitionList.push(f);
     }
     await prj.add_file_from_array(fileDefinitionList);
+}
+
+export function create_source_file(source_path: string, logical_name: string): t_file {
+    return {
+        name: path_lib.normalize(source_path),
+        is_include_file: false,
+        include_path: "",
+        logical_name: logical_name,
+        is_manual: true,
+        file_type: get_language_from_filepath(source_path),
+        file_version: get_default_version_for_filepath(source_path),
+        source_type: e_source_type.NONE,
+    };
 }
 
 export async function add_sources_from_directory_and_subdirectories(prj: Project_manager, allow_subdirectories: boolean) {

@@ -69,19 +69,16 @@ export async function runSandpiperDiagramGeneration(
         vscode.window.showInformationMessage('Starting Diagram generation...');
 
         // First, run the task
-        await new Promise<void>((resolve, reject) => {
-            selectedProject.runTask(
-                e_taskType.SANDPIPER_DIAGRAM_TAB,
-                toolLogger,
-                (result) => {
-                    if (result.successful) {
-                        resolve();
-                    } else {
-                        reject(new Error(result.stderr));
-                    }
+        const taskResult = new Promise<void>((resolve, reject) => {
+            Promise.resolve(selectedProject.runTask(e_taskType.SANDPIPER_DIAGRAM_TAB, toolLogger, result => {
+                if (result.successful) {
+                    resolve();
+                } else {
+                    reject(new Error(result.stderr));
                 }
-            );
+            })).catch(reject);
         });
+        await taskResult;
 
         // Then, call the backend function to generate the diagram
         const svgFilePath = await generateSandpiperDiagram(
@@ -236,19 +233,16 @@ export async function runSandpiperNavTlvGeneration(
         vscode.window.showInformationMessage('Starting NavTLV generation...');
 
         // Run the task
-        await new Promise<void>((resolve, reject) => {
-            selectedProject.runTask(
-                e_taskType.SANDPIPER_NAV_TLV_TAB,
-                toolLogger,
-                (result) => {
-                    if (result.successful) {
-                        resolve();
-                    } else {
-                        reject(new Error(result.stderr));
-                    }
+        const taskResult = new Promise<void>((resolve, reject) => {
+            Promise.resolve(selectedProject.runTask(e_taskType.SANDPIPER_NAV_TLV_TAB, toolLogger, result => {
+                if (result.successful) {
+                    resolve();
+                } else {
+                    reject(new Error(result.stderr));
                 }
-            );
+            })).catch(reject);
         });
+        await taskResult;
 
         // Generate NavTLV
         const navTlvHtml = await generateNavTlv(

@@ -21,6 +21,7 @@
 import {
     t_file, t_action_result, t_watcher,
     e_watcher_type,
+    e_file_origin,
     e_project_type,
     t_timing_path,
     e_source_type,
@@ -59,25 +60,27 @@ import { p_result } from "../process/common";
 import { TaskStateManager } from "./tool/taskState";
 import { ProjectEmitter, e_event } from "./projectEmitter";
 import { LANGUAGE } from "../common/general";
-import { basename } from "path";
+import { basename, dirname, resolve } from "path";
 import { get } from "lodash";
 import { getTaskList } from "./tool/utils";
 import { runTaskGHDL } from "./tool/ghdl/taskRunners";
 import { runTaskYosys } from "./tool/yosys/taskRunners";
 import { runTasknvc } from "./tool/nvc/taskRunners";
 import { runTaskNextpnr } from "./tool/nextpnr/taskRunners";
-import { LoggerBase } from "colibri/logger/logger";
+import { Logger, LoggerBase } from "colibri/logger/logger";
 
 export const DEFAULT_LIBRARY = "teroshdlDefault";
 
 export class Project_manager extends ConfigManager {
     /**  Name of the project */
     private name: string;
+    private reference_path = "";
     /** Path of the project */
     public _projectDiskPath = "";
     /** Contains all the HDL source files, constraint files, vendor IP description files, 
      * memory initialization files etc. for the project. */
     private files = new manager_file.File_manager();
+    private source_update: Promise<void> = Promise.resolve();
     /** File watcher. */
     private watchers: manager_watcher.Watcher_manager;
     /** A dictionary of extra commands to execute at various stages of the project build/run. */
@@ -106,36 +109,52 @@ export class Project_manager extends ConfigManager {
         }
 
         this.emitterProject = emitterProject;
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
-        const selfm = this;
-        this.watchers = new manager_watcher.Watcher_manager((function () {
-            selfm.files.clear_automatic_files();
-            selfm.watchers.get().forEach(async (watcher: any) => {
-                if (file_utils.check_if_path_exist(watcher.path)) {
-                    if (selfm.emitterProject !== undefined) {
-                        selfm.emitterProject.emitEvent(selfm.name, e_event.WATCHER_LOADING);
+        this.watchers = new manager_watcher.Watcher_manager(() => this.with_source_update(async () => {
+            const importedFiles: { file: t_file; watcher_path: string }[] = [];
+            for (const watcher of this.watchers.get().map(item => ({ ...item }))) {
+                this.emitterProject.emitEvent(this.name, e_event.WATCHER_LOADING);
+                try {
+                    if (!file_utils.check_if_path_exist(watcher.path)) {
+                        throw new Error(`Watcher file does not exist: ${watcher.path}`);
                     }
+
+                    let result;
                     if (watcher.watcher_type === e_watcher_type.CSV) {
-                        selfm.add_file_from_csv(watcher.path, false);
+                        result = get_files_from_csv(watcher.path, false);
                     }
                     else if (watcher.watcher_type === e_watcher_type.VUNIT) {
-                        const result = await selfm.add_file_from_vunit(watcher.path, false);
-                        if (result.successful === false) {
-                            if (selfm.emitterProject !== undefined) {
-                                selfm.emitterProject.emitEventLog(result.msg, e_event.STDOUT_ERROR);
-                            }
-                        }
+                        result = await get_files_from_vunit(this.get_config(), watcher.path, false);
                     }
                     else if (watcher.watcher_type === e_watcher_type.VIVADO) {
-                        await selfm.add_file_from_vivado(watcher.path, false);
+                        result = await get_files_from_vivado(this.get_config(), watcher.path, false);
                     }
-                    if (selfm.emitterProject !== undefined) {
-                        selfm.emitterProject.emitEvent(selfm.name, e_event.ADD_SOURCE);
-                        selfm.emitterProject.emitEvent(selfm.name, e_event.WATCHER_FINISHED);
+                    else {
+                        throw new Error(`Unsupported watcher type: ${watcher.watcher_type}`);
                     }
+                    if (!result.successful) {
+                        throw new Error(`Could not load watcher ${watcher.path}: ${result.msg}`);
+                    }
+                    importedFiles.push(...result.file_list.map(file => ({ file, watcher_path: watcher.path })));
+                } catch (error) {
+                    this.warn_restore(`Could not refresh watcher ${watcher.path}: ${String(error)}`);
                 }
-            });
+                finally {
+                    this.emitterProject.emitEvent(this.name, e_event.WATCHER_FINISHED);
+                }
+            }
+
+            const result = this.files.replace_watcher_contributions(importedFiles);
+            if (!result.successful) {
+                throw new Error(result.msg);
+            }
+            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
         }), emitterProject);
+    }
+
+    protected with_source_update<T>(operation: () => Promise<T>): Promise<T> {
+        const update = this.source_update.then(operation);
+        this.source_update = update.then(() => undefined, () => undefined);
+        return update;
     }
 
     set taskStateManager(taskStateManager: TaskStateManager) {
@@ -224,27 +243,8 @@ export class Project_manager extends ConfigManager {
             jsonContent.project_disk_path : utils.createRandomFolderFromBasePath(jsonContent.name, buildBasePath);
 
         const prj = new Project_manager(jsonContent.name, buildPath, emitterProject, buildBasePath);
-        // Files
-        jsonContent.files.forEach((file: any) => {
-            const name = file_utils.get_absolute_path(file_utils.get_directory(reference_path), file.name);
-
-            const is_include_file = file?.["is_include_file"] ?? false;
-            const include_path = file?.["include_path"] ?? "";
-            const logical_name = file?.["logical_name"] ?? "";
-            const is_manual = file?.["is_manual"] ?? true;
-            const file_type = file_utils.get_language_from_filepath(name);
-            const file_version = file_utils.check_default_version_for_filepath(name, file.file_version);
-            const source_type = file?.["source_type"] ?? e_source_type.NONE;
-
-            prj.add_file({
-                name: name, is_include_file: is_include_file,
-                include_path: include_path, logical_name: logical_name,
-                is_manual: is_manual, file_type: file_type,
-                file_version: file_version,
-                source_type: source_type,
-            });
-        });
-        // Toplevel
+        prj.reference_path = reference_path;
+        await prj.restore_project_files(jsonContent, reference_path);
 
         if (jsonContent.toplevel !== undefined) {
             const toplevel_path = file_utils.get_absolute_path(file_utils.get_directory(reference_path),
@@ -254,17 +254,202 @@ export class Project_manager extends ConfigManager {
             }
         }
 
-        // Watchers
-        const watcher_list = jsonContent?.["watchers"] ?? [];
-        watcher_list.forEach((watcher: any) => {
-            prj.add_file_to_watcher(watcher);
-        });
-
         if (jsonContent?.["configuration"] !== undefined) {
             await prj.set_config(get_config_from_json(jsonContent?.["configuration"]));
         }
-
+        await prj.restore_project_watchers(jsonContent, reference_path);
         return prj;
+    }
+
+    private warn_restore(message: string): void {
+        if (!this.emitterProject.emitEventLog(message, e_event.STDOUT_ERROR)) {
+            Logger.logger.warn(message);
+        }
+    }
+
+    protected async restore_project_files(jsonContent: any, reference_path: string): Promise<void> {
+        const teroshdl_state = jsonContent?.["teroshdl_state"] ?? {};
+
+        if (teroshdl_state?.library_overrides) {
+            this.files.set_library_overrides(teroshdl_state.library_overrides);
+        }
+
+        const saved_origins: unknown = teroshdl_state.file_origins;
+        const legacy_file_origins = saved_origins === undefined;
+        const origins_by_file = new Map<string, { origins: e_file_origin[]; watcher_paths: string[] }>();
+        const is_valid_origin_entry = (entry: unknown): entry is {
+            name: string;
+            logical_name: string;
+            origins: e_file_origin[];
+            watcher_paths: string[];
+        } => {
+            if (typeof entry !== "object" || entry === null) {
+                return false;
+            }
+            const candidate = entry as Record<string, unknown>;
+            return typeof candidate.name === "string" && candidate.name !== "" &&
+                typeof candidate.logical_name === "string" &&
+                Array.isArray(candidate.origins) &&
+                candidate.origins.every((origin: unknown) =>
+                    Object.values(e_file_origin).some(value => value === origin)) &&
+                Array.isArray(candidate.watcher_paths) &&
+                candidate.watcher_paths.every((watcher_path: unknown) =>
+                    typeof watcher_path === "string" && watcher_path !== "");
+        };
+        if (saved_origins !== undefined) {
+            if (!Array.isArray(saved_origins) || !saved_origins.every(is_valid_origin_entry)) {
+                this.warn_restore(`Ignoring invalid saved file origins in project ${this.name}`);
+            } else {
+                for (const entry of saved_origins) {
+                    const name = resolve(dirname(reference_path), entry.name);
+                    const key = JSON.stringify([name, entry.logical_name]);
+                    if (origins_by_file.has(key)) {
+                        this.warn_restore(`Ignoring duplicate saved file origins for ${name}`);
+                        continue;
+                    }
+                    origins_by_file.set(key, {
+                        origins: entry.origins,
+                        watcher_paths: entry.watcher_paths.map(watcher_path =>
+                            resolve(dirname(reference_path), watcher_path))
+                    });
+                }
+            }
+        }
+
+        // Files
+        const saved_files: unknown = jsonContent?.files;
+        if (!Array.isArray(saved_files)) {
+            this.warn_restore(`Ignoring invalid saved files in project ${this.name}`);
+            return;
+        }
+        const restored_files = new Set<string>();
+        for (const file of saved_files) {
+            if (typeof file !== "object" || file === null ||
+                typeof file.name !== "string" ||
+                (file.logical_name !== undefined && typeof file.logical_name !== "string")) {
+                this.warn_restore(`Ignoring invalid saved file in project ${this.name}`);
+                continue;
+            }
+            const name = file.name === "" ? "" :
+                file_utils.get_absolute_path(file_utils.get_directory(reference_path), file.name);
+
+            const is_include_file = file?.["is_include_file"] ?? false;
+            const include_path = file?.["include_path"] ?? "";
+            const logical_name = file?.["logical_name"] ?? "";
+            const file_key = JSON.stringify([name, logical_name]);
+            if (restored_files.has(file_key)) {
+                this.warn_restore(`Could not restore file ${name}: The file is duplicated`);
+                continue;
+            }
+            restored_files.add(file_key);
+            const is_manual = file?.["is_manual"] ?? true;
+            const file_type = file_utils.get_language_from_filepath(name);
+            const file_version = file_utils.check_default_version_for_filepath(name, file.file_version);
+            const source_type = file?.["source_type"] ?? e_source_type.NONE;
+
+            const source: t_file = {
+                name: name, is_include_file: is_include_file,
+                include_path: include_path, logical_name: logical_name,
+                is_manual: is_manual, file_type: file_type,
+                file_version: file_version,
+                source_type: source_type,
+            };
+            const key = JSON.stringify([resolve(dirname(reference_path), file.name), logical_name]);
+            const provenance = origins_by_file.get(key);
+            if (provenance !== undefined) {
+                const result = this.files.add_contribution({ ...source, ...provenance });
+                if (!result.successful) {
+                    this.warn_restore(`Ignoring invalid saved file origins for ${name}: ${result.msg}`);
+                    const fallback = this.add_source(source);
+                    if (!fallback.successful) {
+                        this.warn_restore(`Could not restore file ${name}: ${fallback.msg}`);
+                        continue;
+                    }
+                }
+                origins_by_file.delete(key);
+                this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
+            } else {
+                const result = legacy_file_origins && !source.is_manual
+                    ? this.files.add_contribution({
+                        ...source,
+                        origins: [e_file_origin.UNKNOWN],
+                        watcher_paths: []
+                    })
+                    : this.add_source(source);
+                if (!result.successful) {
+                    this.warn_restore(`Could not restore file ${name}: ${result.msg}`);
+                    continue;
+                }
+                this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
+            }
+        }
+        for (const [key] of origins_by_file) {
+            const [_name, logical_name] = JSON.parse(key) as [string, string];
+            this.warn_restore(`Ignoring saved file origins that refer to a missing file: ${_name} (${logical_name})`);
+        }
+    }
+
+    protected async restore_project_watchers(jsonContent: any, reference_path: string): Promise<void> {
+        const teroshdl_state = jsonContent?.["teroshdl_state"] ?? {};
+        const watcher_list: unknown = jsonContent?.["watchers"] ?? [];
+        if (!Array.isArray(watcher_list)) {
+            this.warn_restore(`Ignoring invalid saved watchers in project ${this.name}`);
+        } else {
+            const restored_paths = new Set<string>();
+            for (const watcher of watcher_list) {
+                if (typeof watcher !== "object" || watcher === null ||
+                    typeof watcher.path !== "string" || watcher.path === "" ||
+                    !Object.values(e_watcher_type).some(type => type === watcher.watcher_type)) {
+                    this.warn_restore(`Ignoring invalid saved watcher in project ${this.name}`);
+                    continue;
+                }
+                const path = resolve(dirname(reference_path), watcher.path);
+                if (restored_paths.has(path)) {
+                    this.warn_restore(`Ignoring duplicate saved watcher ${watcher.path}`);
+                    continue;
+                }
+                restored_paths.add(path);
+                const result = this.add_file_to_watcher({ ...watcher, path }, false);
+                if (!result.successful) {
+                    this.warn_restore(`Could not restore watcher ${watcher.path}: ${result.msg}`);
+                }
+            }
+        }
+
+        if (this.watchers.get().length > 0 ||
+            this.files.get().some(file => (file.watcher_paths?.length ?? 0) > 0)) {
+            try {
+                await this.refresh_watchers();
+            } catch (error) {
+                const message = `Error updating watchers: ${String(error)}`;
+                if (!this.emitterProject.emitEventLog(message, e_event.STDOUT_ERROR)) {
+                    Logger.logger.error(message);
+                }
+            }
+        }
+        this.files.prune_library_overrides();
+
+        if (Array.isArray(teroshdl_state.visual_order)) {
+            const absoluteVisualOrder = teroshdl_state.visual_order.map((key: unknown) => {
+                if (typeof key !== "string") {
+                    return "";
+                }
+                try {
+                    const [name, logical_name] = JSON.parse(key) as [unknown, unknown];
+                    if (typeof name !== "string" || typeof logical_name !== "string") {
+                        return "";
+                    }
+                    const absolute_name = name === ""
+                        ? ""
+                        : resolve(dirname(reference_path), name);
+                    return JSON.stringify([absolute_name, logical_name]);
+                } catch {
+                    return "";
+                }
+            }).filter((key: string) => key !== "");
+            this.files.apply_visual_order(absoluteVisualOrder);
+            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
+        }
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -361,16 +546,27 @@ export class Project_manager extends ConfigManager {
     ////////////////////////////////////////////////////////////////////////////
     // Watcher
     ////////////////////////////////////////////////////////////////////////////
-    add_file_to_watcher(watcher: t_watcher): t_action_result {
-        const result = this.watchers.add(watcher);
+    add_file_to_watcher(watcher: t_watcher, update = true): t_action_result {
+        if (watcher.path === "") {
+            return { result: "", successful: false, msg: "Watcher path cannot be empty" };
+        }
+        const normalized = { ...watcher, path: resolve(watcher.path) };
+        const result = update ? this.watchers.add(normalized) : this.watchers.add_without_update(normalized);
         this.emitterProject.emitEvent(this.name, e_event.ADD_WATCHER);
         return result;
     }
 
     delete_file_in_watcher(watcher_path: string): t_action_result {
-        const result = this.watchers.delete(watcher_path);
+        if (watcher_path === "") {
+            return { result: "", successful: false, msg: "Watcher path cannot be empty" };
+        }
+        const result = this.watchers.delete(resolve(watcher_path));
         this.emitterProject.emitEvent(this.name, e_event.REMOVE_WATCHER);
         return result;
+    }
+
+    public async refresh_watchers(): Promise<void> {
+        await this.watchers.refresh();
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -432,23 +628,58 @@ export class Project_manager extends ConfigManager {
         return action_result;
     }
 
+    private add_source(file: t_file): t_action_result {
+        const existing = this.files.get().find(item =>
+            item.name === file.name && item.logical_name === file.logical_name
+        );
+        return file.is_manual && existing !== undefined && !existing.is_manual
+            ? this.files.add_contribution(file)
+            : this.files.add(file);
+    }
+
     public async add_file(file: t_file): Promise<t_action_result> {
-        const result = this.files.add(file);
+        const result = this.add_source(file);
         this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
         return result;
     }
 
+    public async move_and_reorder_files(
+        files: { name: string; logical_name: string }[],
+        to_library: string,
+        new_index: number
+    ): Promise<t_action_result> {
+        const result = this.files.move_and_reorder_files(files, to_library, new_index);
+
+        if (result.successful) {
+            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
+        }
+        return result;
+    }
+
     public async add_file_from_array(file_list: t_file[], emitEvent = true): Promise<t_action_result> {
+        const errors: string[] = [];
         file_list.forEach(file => {
-            this.files.add(file);
+            const merging_manual = file.is_manual && this.files.get().some(item =>
+                item.name === file.name && item.logical_name === file.logical_name && !item.is_manual
+            );
+            const result = this.add_source(file);
+            if (!result.successful && merging_manual) {
+                errors.push(`${file.name}: ${result.msg}`);
+            }
         });
+        if (errors.length > 0) {
+            const message = errors.join("; ");
+            if (!this.emitterProject.emitEventLog(message, e_event.STDOUT_ERROR)) {
+                Logger.logger.error(message);
+            }
+        }
         if (emitEvent) {
             this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
         }
         return {
             result: undefined,
-            successful: true,
-            msg: ""
+            successful: errors.length === 0,
+            msg: errors.join("; ")
         };
     }
 
@@ -570,7 +801,32 @@ export class Project_manager extends ConfigManager {
     }
 
     public get_edam_json(reference_path?: string) {
-        return utils.get_edam_json(this.get_project_definition(), undefined, reference_path);
+        const json = utils.get_edam_json(
+            this.get_project_definition(),
+            undefined,
+            reference_path
+        );
+
+        if (reference_path === undefined) {
+            const base_path = this.reference_path === ""
+                ? dirname(this.projectDiskPath)
+                : dirname(this.reference_path);
+            const absolute_path = (name: string) => name === "" ? "" : resolve(base_path, name);
+            (json as any).teroshdl_state = {
+                library_overrides: this.files.get_library_overrides(),
+                visual_order: this.files.get_visual_order().map(key => {
+                    const [name, logical_name] = JSON.parse(key) as [string, string];
+                    return JSON.stringify([absolute_path(name), logical_name]);
+                }),
+                file_origins: this.files.get().filter(file => file.origins !== undefined).map(file => ({
+                    name: absolute_path(file.name),
+                    logical_name: file.logical_name,
+                    origins: file.origins,
+                    watcher_paths: (file.watcher_paths ?? []).map(absolute_path)
+                }))
+            };
+        }
+        return json;
     }
 
     public get_edam_yaml(reference_path?: string) {
@@ -665,15 +921,17 @@ export class Project_manager extends ConfigManager {
         callback: (result: t_test_result[]) => void,
         callback_stream: (stream_c: any) => void): Promise<any> {
 
-        const python_result = await python.get_python_path(
-            { "path": this.get_config().general.general.pypath });
-
-        const compileOrderPath = this.get_config().tools.general.manual_compilation_order;
-
-        await this.files.order(python_result.python_path, compileOrderPath);
+        await this.update_compile_order();
         const prj_def = this.get_project_definition();
 
         return this.tools_manager.run(prj_def, test_list, this.projectDiskPath, callback, callback_stream);
+    }
+
+    private async update_compile_order(): Promise<void> {
+        const python_result = await python.get_python_path(
+            { "path": this.get_config().general.general.pypath });
+        const compileOrderPath = this.get_config().tools.general.manual_compilation_order;
+        await this.files.order(python_result.python_path, compileOrderPath);
     }
 
     public clean(clean_mode: e_clean_step, callback_stream: (stream_c: any) => void): any {
@@ -710,48 +968,56 @@ export class Project_manager extends ConfigManager {
 
     // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/no-unused-vars
     public runTask(taskType: e_taskType, logger: LoggerBase,
-        callback: (result: p_result) => void): ChildProcess | undefined {
+        callback: (result: p_result) => void): ChildProcess | Promise<ChildProcess | undefined> | undefined {
         const toolName = this.get_config().tools.general.select_tool;
         if (toolName === e_tools_general_select_tool.ghdl) {
-            const startTime = Date.now();
-            return runTaskGHDL(taskType, this.get_project_definition(), (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime; // ms
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTaskGHDL(taskType, this.get_project_definition(), (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime; // ms
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
         } else if (toolName === e_tools_general_select_tool.yosys) {
-            const startTime = Date.now();
-            return runTaskYosys(taskType, this.get_project_definition(), logger, (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime; // ms
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTaskYosys(taskType, this.get_project_definition(), logger, (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime; // ms
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
         } else if (toolName === e_tools_general_select_tool.nvc) {
-            const startTime = Date.now();
-            const resultProcess = runTasknvc(taskType, this.get_project_definition(), (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime;
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTasknvc(taskType, this.get_project_definition(), (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime;
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
-            return resultProcess;
         } else if (toolName === e_tools_general_select_tool.nextpnr) {
-            const startTime = Date.now();
-            return runTaskNextpnr(taskType, this.get_project_definition(), logger, (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime;
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTaskNextpnr(taskType, this.get_project_definition(), logger, (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime;
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined,
+                        result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
         }
         return undefined;
