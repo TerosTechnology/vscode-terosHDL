@@ -26,14 +26,15 @@ import { open_file } from '../../utils/utils';
 import { BaseView } from '../baseView';
 import { e_viewType } from '../common';
 import { SourcetDecorator } from './element';
+import { SourceDragAndDropController } from './dragAndDropController';
 import { e_project_type, e_source_type } from 'colibri/project_manager/common';
 import { getQsysPath } from 'colibri/project_manager/tool/quartus/utils';
 import { spawn } from 'child_process';
 
-import { SourceDragAndDropController } from "./dragAndDropController";
 export class Source_manager extends BaseView {
     private tree: element.ProjectProvider;
     private project_manager: Multi_project_manager;
+    private treeView: vscode.TreeView<element.Source_tree_element> | undefined;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Constructor
@@ -51,7 +52,7 @@ export class Source_manager extends BaseView {
 
         const dragAndDropController = new SourceDragAndDropController(this.project_manager);
 
-        const treeView = vscode.window.createTreeView(
+        this.treeView = vscode.window.createTreeView(
             element.ProjectProvider.getViewID(),
             {
                 treeDataProvider: this.tree as unknown as element.BaseTreeDataProvider<element.Source_tree_element>,
@@ -60,9 +61,8 @@ export class Source_manager extends BaseView {
                 canSelectMany: true
             }
         );
-        context.subscriptions.push(treeView);
+        context.subscriptions.push(this.treeView);
     }
-
 
     set_commands() {
         vscode.commands.registerCommand('teroshdl.view.source.search', () => this.search());
@@ -72,8 +72,14 @@ export class Source_manager extends BaseView {
         vscode.commands.registerCommand('teroshdl.view.source.add_source_to_library', (item) =>
             this.add_source_to_library(item)
         );
-        vscode.commands.registerCommand('teroshdl.view.source.delete_library', (item) => this.delete_library(item));
-        vscode.commands.registerCommand('teroshdl.view.source.delete_source', (item) => this.delete_source(item));
+        vscode.commands.registerCommand('teroshdl.view.source.delete_library',
+            (item, selectedItems?: element.Source_tree_element[]) =>
+                this.delete_library(selectedItems?.length ? selectedItems : [item])
+        );
+        vscode.commands.registerCommand('teroshdl.view.source.delete_source',
+            (item, selectedItems?: element.Source_tree_element[]) =>
+                this.delete_source(selectedItems?.length ? selectedItems : [item])
+        );
         vscode.commands.registerCommand('teroshdl.view.source.open', (item) => this.openSource(item));
     }
 
@@ -184,24 +190,48 @@ export class Source_manager extends BaseView {
         } catch (error) {}
     }
 
-    async delete_library(item: element.Source_tree_element) {
+    private getCommandSelection(
+        item: element.Source_tree_element | element.Source_tree_element[]
+    ): element.Source_tree_element[] {
+        const items = Array.isArray(item) ? item : [item];
+        if (items.length > 1 || this.treeView === undefined) {
+            return items;
+        }
+
+        const selectedItems = this.treeView.selection.filter(selected =>
+            selected.contextValue === items[0].contextValue
+        );
+        return selectedItems.includes(items[0]) ? selectedItems : items;
+    }
+
+    async delete_library(item: element.Source_tree_element | element.Source_tree_element[]) {
         try {
             const prj = this.project_manager.get_selected_project();
-            const result = await prj.delete_file_by_logical_name(item.get_logical_name());
-            if (!result.successful) {
-                vscode.window.showErrorMessage(result.msg);
+            for (const selectedItem of this.getCommandSelection(item)) {
+                if (selectedItem.contextValue !== 'library') {
+                    continue;
+                }
+                const result = await prj.delete_file_by_logical_name(selectedItem.get_logical_name());
+                if (!result.successful) {
+                    vscode.window.showErrorMessage(result.msg);
+                }
             }
         } catch (error) {
             vscode.window.showErrorMessage(`Could not remove library: ${String(error)}`);
         }
     }
 
-    async delete_source(item: element.Source_tree_element) {
+    async delete_source(item: element.Source_tree_element | element.Source_tree_element[]) {
         try {
             const prj = this.project_manager.get_selected_project();
-            const result = await prj.delete_file(item.get_name(), item.get_logical_name());
-            if (!result.successful) {
-                vscode.window.showErrorMessage(result.msg);
+            for (const selectedItem of this.getCommandSelection(item)) {
+                if (selectedItem.contextValue !== 'source') {
+                    continue;
+                }
+                const result = await prj.delete_file(selectedItem.get_name(), selectedItem.get_logical_name());
+                if (!result.successful) {
+                    vscode.window.showErrorMessage(result.msg);
+                }
             }
         } catch (error) {
             vscode.window.showErrorMessage(`Could not remove source: ${String(error)}`);
