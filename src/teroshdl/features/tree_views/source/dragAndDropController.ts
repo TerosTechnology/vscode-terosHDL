@@ -36,6 +36,19 @@ export class SourceDragAndDropController
             .map(file => ({ name: file.name, logical_name: file.logical_name })) ?? [];
     }
 
+    private getRemainingFiles(
+        prj: Project_manager,
+        library: string,
+        files: t_dragged_file[]
+    ): t_dragged_file[] {
+        const selectedKeys = new Set(files.map(file =>
+            JSON.stringify([file.name, file.logical_name])
+        ));
+        return this.getLibraryFiles(prj, library).filter(file =>
+            !selectedKeys.has(JSON.stringify([file.name, file.logical_name]))
+        );
+    }
+
     async handleDrag(
         source: readonly element.Source_tree_element[],
         dataTransfer: vscode.DataTransfer,
@@ -91,6 +104,7 @@ export class SourceDragAndDropController
             vscode.window.showErrorMessage(`Drag and Drop failed: ${String(error)}`);
         }
     }
+
 
     private async handleInternalDrop(
         target: element.Source_tree_element | undefined,
@@ -150,24 +164,7 @@ export class SourceDragAndDropController
             return indexA - indexB;
         });
 
-        // Drop on empty tree: move all selected files to the root library.
         if (target === undefined) {
-            const rootFiles = this.getLibraryFiles(prj, "");
-            const selectedKeysInRoot = new Set(orderedFiles.map(file =>
-                JSON.stringify([file.name, file.logical_name])
-            ));
-            const remainingRootFiles = rootFiles.filter(file =>
-                !selectedKeysInRoot.has(JSON.stringify([file.name, file.logical_name]))
-            );
-            const result = await prj.move_and_reorder_files(
-                orderedFiles,
-                "",
-                remainingRootFiles.length
-            );
-
-            if (!result.successful) {
-                vscode.window.showErrorMessage(result.msg);
-            }
             return;
         }
 
@@ -175,17 +172,7 @@ export class SourceDragAndDropController
         if (target.contextValue === "library") {
             const targetLibrary = target.get_logical_name();
 
-            const libraryFiles = this.getLibraryFiles(prj, targetLibrary);
-
-            const selectedKeysInLibrary = new Set(orderedFiles.map(file =>
-                JSON.stringify([file.name, file.logical_name])
-            ));
-
-            const remainingFiles = libraryFiles.filter(file =>
-                !selectedKeysInLibrary.has(
-                    JSON.stringify([file.name, file.logical_name])
-                )
-            );
+            const remainingFiles = this.getRemainingFiles(prj, targetLibrary, orderedFiles);
 
             const result = await prj.move_and_reorder_files(
                 orderedFiles,
@@ -217,17 +204,7 @@ export class SourceDragAndDropController
         }
 
         // Calculate the target position before moving the selected files.
-        const libraryFiles = this.getLibraryFiles(prj, targetLibrary);
-
-        const selectedKeysInLibrary = new Set(orderedFiles.map(file =>
-            JSON.stringify([file.name, file.logical_name])
-        ));
-
-        const remainingFiles = libraryFiles.filter(file =>
-            !selectedKeysInLibrary.has(
-                JSON.stringify([file.name, file.logical_name])
-            )
-        );
+        const remainingFiles = this.getRemainingFiles(prj, targetLibrary, orderedFiles);
 
         const targetIndex = remainingFiles.findIndex(
             file => file.name === targetName
