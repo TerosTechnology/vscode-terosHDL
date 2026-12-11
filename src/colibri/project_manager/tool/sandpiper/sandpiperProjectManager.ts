@@ -34,7 +34,8 @@ export class SandpiperProjectManager extends Project_manager {
         };
     }
 
-    public runTask(taskType: e_taskType, _loggerBase: LoggerBase, callback: (result: p_result) => void): ChildProcess {
+    public async runTask(taskType: e_taskType, _loggerBase: LoggerBase,
+        callback: (result: p_result) => void): Promise<ChildProcess> {
         this.taskStateManager.setCurrentTask(undefined);
 
         return runTask(

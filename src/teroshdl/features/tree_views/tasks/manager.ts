@@ -231,7 +231,7 @@ export class Tasks_manager extends BaseView {
                 this.setStatusBarText(undefined);
                 this.statusBar.show();
 
-                const exec_i = selectedProject.runTask(task, toolLogger, (result: p_result) => {
+                const exec_i = await selectedProject.runTask(task, toolLogger, (result: p_result) => {
                     this.hideStatusBar();
                     this.state = e_VIEW_STATE.IDLE;
                     this.refresh_tree();
@@ -286,7 +286,7 @@ export class Tasks_manager extends BaseView {
                 this.setStatusBarText(undefined);
                 this.statusBar.show();
 
-                const exec_i = selectedProject.runTask(task, toolLogger, (result: p_result) => {
+                const exec_i = await selectedProject.runTask(task, toolLogger, (result: p_result) => {
                     this.hideStatusBar();
                     this.state = e_VIEW_STATE.IDLE;
                     this.refresh_tree();
@@ -338,7 +338,8 @@ export class Tasks_manager extends BaseView {
                 this.setStatusBarText(undefined);
                 this.statusBar.show();
 
-                const exec_i = selectedProject.runTask(e_taskType.NEXTPNR_REPORT, toolLogger, (result: p_result) => {
+                const exec_i = await selectedProject.runTask(
+                    e_taskType.NEXTPNR_REPORT, toolLogger, (result: p_result) => {
                     this.hideStatusBar();
                     this.state = e_VIEW_STATE.IDLE;
                     this.refresh_tree();
@@ -348,7 +349,8 @@ export class Tasks_manager extends BaseView {
                     } else {
                         vscode.window.showErrorMessage(result.stderr || 'Unable to display nextpnr report.');
                     }
-                });
+                    }
+                );
 
                 this.latesRunTask = exec_i;
                 this.latestTask = taskItem.taskDefinition.name;
@@ -400,36 +402,42 @@ export class Tasks_manager extends BaseView {
             this.setStatusBarText(undefined);
             this.statusBar.show();
 
-            return new Promise<string>((resolve) => {
-                const exec_i = selectedProject.runTask(task, toolLogger, (result: p_result) => {
-                    this.hideStatusBar();
-                    this.state = e_VIEW_STATE.IDLE;
-                    // Refresh view to set the finish decorators
+            const taskResult = new Promise<string>(resolve => {
+                void Promise.resolve()
+                    .then(() => selectedProject.runTask(task, toolLogger, (result: p_result) => {
+                        this.hideStatusBar();
+                        this.state = e_VIEW_STATE.IDLE;
+                        this.refresh_tree();
+                        resolve(result.stdout + result.stderr);
+                    }))
+                    .then(exec_i => {
+                    this.latesRunTask = exec_i;
+                    this.latestTask = taskItem.taskDefinition.name;
                     this.refresh_tree();
-                    
-                    resolve(result.stdout + result.stderr);
-                });
-                
-                this.latesRunTask = exec_i;
-                this.latestTask = taskItem.taskDefinition.name;
-                // Refresh view to set the running decorators
-                this.refresh_tree();
 
-                toolLogger.show(true);
-                if (exec_i?.stdout) {
-                    exec_i.stdout.on('data', (data: string) => {
-                        const cleanOutput = data.replace(/File: /g, "file://");
-                        toolLogger.log(cleanOutput);
-                    });
-                }
+                    toolLogger.show(true);
+                    if (exec_i?.stdout) {
+                        exec_i.stdout.on('data', (data: string) => {
+                            const cleanOutput = data.replace(/File: /g, "file://");
+                            toolLogger.log(cleanOutput);
+                        });
+                    }
 
-                if (exec_i?.stderr) {
-                    exec_i.stderr.on('data', (data: string) => {
-                        const cleanOutput = data.replace(/File: /g, "file://");
-                        toolLogger.log(cleanOutput);
+                    if (exec_i?.stderr) {
+                        exec_i.stderr.on('data', (data: string) => {
+                            const cleanOutput = data.replace(/File: /g, "file://");
+                            toolLogger.log(cleanOutput);
+                        });
+                    }
+                    })
+                    .catch(error => {
+                        this.refresh_tree();
+                        this.hideStatusBar();
+                        this.state = e_VIEW_STATE.IDLE;
+                        resolve(`Error: ${error}`);
                     });
-                }
             });
+            return taskResult;
         }
         catch (error) {
             // Refresh view to set the finish decorators

@@ -60,7 +60,7 @@ import { p_result } from "../process/common";
 import { TaskStateManager } from "./tool/taskState";
 import { ProjectEmitter, e_event } from "./projectEmitter";
 import { LANGUAGE } from "../common/general";
-import { basename, dirname, relative, resolve } from "path";
+import { basename, dirname, resolve } from "path";
 import { get } from "lodash";
 import { getTaskList } from "./tool/utils";
 import { runTaskGHDL } from "./tool/ghdl/taskRunners";
@@ -425,6 +425,7 @@ export class Project_manager extends ConfigManager {
                 }
             }
         }
+        this.files.prune_library_overrides();
 
         if (Array.isArray(teroshdl_state.visual_order)) {
             const absoluteVisualOrder = teroshdl_state.visual_order.map((key: unknown) => {
@@ -640,46 +641,12 @@ export class Project_manager extends ConfigManager {
         return result;
     }
 
-    public async move_file(name: string, from_library: string, to_library: string): Promise<t_action_result> {
-        const result = this.files.move_file(name, from_library, to_library);
-        if (result.successful) {
-            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
-        }
-        return result;
-    }
-
-    public async reorder_file(name: string, library: string, new_index: number): Promise<t_action_result> {
-        const result = this.files.reorder_file(name, library, new_index);
-        if (result.successful) {
-            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
-        }
-        return result;
-    }
-
-    public async move_files(files: { name: string; logical_name: string }[], to_library: string): Promise<t_action_result> {
-        const result = this.files.move_files(files, to_library);
-
-        if (result.successful) {
-            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
-        }
-        return result;
-    }
-
     public async move_and_reorder_files(
         files: { name: string; logical_name: string }[],
         to_library: string,
         new_index: number
     ): Promise<t_action_result> {
         const result = this.files.move_and_reorder_files(files, to_library, new_index);
-
-        if (result.successful) {
-            this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
-        }
-        return result;
-    }
-
-    public async reorder_files(names: string[], library: string, new_index: number): Promise<t_action_result> {
-        const result = this.files.reorder_files(names, library, new_index);
 
         if (result.successful) {
             this.emitterProject.emitEvent(this.name, e_event.ADD_SOURCE);
@@ -842,19 +809,18 @@ export class Project_manager extends ConfigManager {
             const base_path = this.reference_path === ""
                 ? dirname(this.projectDiskPath)
                 : dirname(this.reference_path);
+            const absolute_path = (name: string) => name === "" ? "" : resolve(base_path, name);
             (json as any).teroshdl_state = {
                 library_overrides: this.files.get_library_overrides(),
                 visual_order: this.files.get_visual_order().map(key => {
                     const [name, logical_name] = JSON.parse(key) as [string, string];
-                    const relative_name = name === "" ? "" : relative(base_path, name);
-                    return JSON.stringify([relative_name, logical_name]);
+                    return JSON.stringify([absolute_path(name), logical_name]);
                 }),
                 file_origins: this.files.get().filter(file => file.origins !== undefined).map(file => ({
-                    name: file.name === "" ? "" : relative(base_path, file.name),
+                    name: absolute_path(file.name),
                     logical_name: file.logical_name,
                     origins: file.origins,
-                    watcher_paths: (file.watcher_paths ?? []).map(watcher_path =>
-                        relative(base_path, watcher_path))
+                    watcher_paths: (file.watcher_paths ?? []).map(absolute_path)
                 }))
             };
         }
@@ -953,15 +919,17 @@ export class Project_manager extends ConfigManager {
         callback: (result: t_test_result[]) => void,
         callback_stream: (stream_c: any) => void): Promise<any> {
 
-        const python_result = await python.get_python_path(
-            { "path": this.get_config().general.general.pypath });
-
-        const compileOrderPath = this.get_config().tools.general.manual_compilation_order;
-
-        await this.files.order(python_result.python_path, compileOrderPath);
+        await this.update_compile_order();
         const prj_def = this.get_project_definition();
 
         return this.tools_manager.run(prj_def, test_list, this.projectDiskPath, callback, callback_stream);
+    }
+
+    private async update_compile_order(): Promise<void> {
+        const python_result = await python.get_python_path(
+            { "path": this.get_config().general.general.pypath });
+        const compileOrderPath = this.get_config().tools.general.manual_compilation_order;
+        await this.files.order(python_result.python_path, compileOrderPath);
     }
 
     public clean(clean_mode: e_clean_step, callback_stream: (stream_c: any) => void): any {
@@ -998,48 +966,56 @@ export class Project_manager extends ConfigManager {
 
     // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/no-unused-vars
     public runTask(taskType: e_taskType, logger: LoggerBase,
-        callback: (result: p_result) => void): ChildProcess | undefined {
+        callback: (result: p_result) => void): ChildProcess | Promise<ChildProcess | undefined> | undefined {
         const toolName = this.get_config().tools.general.select_tool;
         if (toolName === e_tools_general_select_tool.ghdl) {
-            const startTime = Date.now();
-            return runTaskGHDL(taskType, this.get_project_definition(), (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime; // ms
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTaskGHDL(taskType, this.get_project_definition(), (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime; // ms
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
         } else if (toolName === e_tools_general_select_tool.yosys) {
-            const startTime = Date.now();
-            return runTaskYosys(taskType, this.get_project_definition(), logger, (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime; // ms
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTaskYosys(taskType, this.get_project_definition(), logger, (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime; // ms
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
         } else if (toolName === e_tools_general_select_tool.nvc) {
-            const startTime = Date.now();
-            const resultProcess = runTasknvc(taskType, this.get_project_definition(), (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime;
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTasknvc(taskType, this.get_project_definition(), (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime;
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
-            return resultProcess;
         } else if (toolName === e_tools_general_select_tool.nextpnr) {
-            const startTime = Date.now();
-            return runTaskNextpnr(taskType, this.get_project_definition(), logger, (result: p_result) => {
-                const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
-                const endTime = Date.now();
-                const elapsedTime = endTime - startTime;
-                this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
-                this.emitUpdateStatus();
-                callback(result);
+            return this.update_compile_order().then(() => {
+                const startTime = Date.now();
+                return runTaskNextpnr(taskType, this.get_project_definition(), logger, (result: p_result) => {
+                    const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
+                    const endTime = Date.now();
+                    const elapsedTime = endTime - startTime;
+                    this.taskStateManager.updateTask(taskType, taskStatus, undefined,
+                        result.successful, elapsedTime);
+                    this.emitUpdateStatus();
+                    callback(result);
+                });
             });
         }
         return undefined;

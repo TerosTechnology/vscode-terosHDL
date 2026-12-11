@@ -93,9 +93,22 @@ export class File_manager extends Manager<t_file, undefined, string, string> {
             const key = this.get_library_override_key(
                 override.name,
                 override.original_library
-        );
+            );
             this.library_overrides.set(key, { ...override });
         });
+    }
+
+    public prune_library_overrides(): void {
+        for (const [key, override] of this.library_overrides) {
+            const fileExists = this.files.some(file =>
+                file.name === override.name &&
+                file.logical_name === override.target_library &&
+                (!file.is_manual || (file.origins?.length ?? 0) > 0)
+            );
+            if (!fileExists) {
+                this.library_overrides.delete(key);
+            }
+        }
     }
 
     public get_automatic_library(name: string, original_library: string): string {
@@ -107,21 +120,25 @@ export class File_manager extends Manager<t_file, undefined, string, string> {
         return JSON.stringify([name, logical_name]);
     }
 
-    private get_visual_files(library: string): t_file[] {
+    private sort_by_visual_order(files: t_file[]): t_file[] {
         const order = new Map(this.visual_order.map((key, index) => [key, index]));
-        return this.files
-            .filter(file => file.logical_name === library && file.name !== "")
-            .sort((a, b) => {
-                const indexA = order.get(this.get_visual_key(a.name, a.logical_name));
-                const indexB = order.get(this.get_visual_key(b.name, b.logical_name));
-                if (indexA === undefined) {
-                    return indexB === undefined ? 0 : 1;
-                }
-                if (indexB === undefined) {
-                    return -1;
-                }
-                return indexA - indexB;
-            });
+        return files.slice().sort((a, b) => {
+            const indexA = order.get(this.get_visual_key(a.name, a.logical_name));
+            const indexB = order.get(this.get_visual_key(b.name, b.logical_name));
+            if (indexA === undefined) {
+                return indexB === undefined ? 0 : 1;
+            }
+            if (indexB === undefined) {
+                return -1;
+            }
+            return indexA - indexB;
+        });
+    }
+
+    private get_visual_files(library: string): t_file[] {
+        return this.sort_by_visual_order(this.files.filter(file =>
+            file.logical_name === library && file.name !== ""
+        ));
     }
 
     private set_library_visual_order(library: string, files: t_file[]): void {
@@ -160,23 +177,20 @@ export class File_manager extends Manager<t_file, undefined, string, string> {
         this.visual_order = Array.from(new Set(order.filter(key => available.has(key))));
     }
 
-async order(python_path: string, compileOrderPath: string) {
-    let ordered_files = [...this.files];
+    async order(python_path: string, compileOrderPath: string) {
+        let ordered_files = [...this.files];
 
-    try {
         if (compileOrderPath !== "") {
             const orderResult = get_files_from_csv(compileOrderPath, false);
 
             if (orderResult.successful && orderResult.file_list.length > 0) {
                 const fileListInOrder = orderResult.file_list;
-
                 const orderedFiles = fileListInOrder.filter(fileInOrder =>
                     ordered_files.some(file =>
                         file.name === fileInOrder.name &&
                         file.logical_name === fileInOrder.logical_name
                     )
                 );
-
                 const remainingFiles = ordered_files.filter(file =>
                     !fileListInOrder.some(fileInOrder =>
                         file.name === fileInOrder.name &&
@@ -187,40 +201,31 @@ async order(python_path: string, compileOrderPath: string) {
                 ordered_files = [...orderedFiles, ...remainingFiles];
             }
         }
-    }
-    catch (error) { /* empty */ }
 
-    const dep_manager = new Dependency_graph();
-    const dep_result = await dep_manager.get_compile_order(ordered_files, python_path);
+        const dep_manager = new Dependency_graph();
+        const dep_result = await dep_manager.get_compile_order(ordered_files, python_path);
 
-    if (dep_result.successful) {
-        this.compile_order = dep_result.file_order;
-        return;
-    }
-
-    const lib_files: t_file[] = [];
-    const non_lib_files: t_file[] = [];
-
-    ordered_files.forEach(element => {
-        if (element.logical_name === "") {
-            non_lib_files.push(element);
+        if (dep_result.successful) {
+            this.compile_order = dep_result.file_order;
+            return;
         }
-        else {
-            lib_files.push(element);
-        }
-    });
 
-    this.compile_order = lib_files.concat(non_lib_files);
-}
+        this.compile_order = this.get_fallback_compile_order(ordered_files);
+    }
 
     get_compile_order(): t_file[] {
-        return this.compile_order.length > 0
-        ? [...this.compile_order]
-        : [...this.files];
+        return [...this.compile_order];
+    }
+
+    private get_fallback_compile_order(files: t_file[] = this.files): t_file[] {
+        return [
+            ...files.filter(file => file.logical_name !== ""),
+            ...files.filter(file => file.logical_name === ""),
+        ];
     }
 
     private invalidate_compile_order(): void {
-        this.compile_order = [];
+        this.compile_order = this.get_fallback_compile_order();
     }
 
     clear() {
@@ -242,6 +247,7 @@ async order(python_path: string, compileOrderPath: string) {
             .filter(file => file.name !== "")
             .map(file => this.get_visual_key(file.name, file.logical_name)));
         this.visual_order = this.visual_order.filter(key => available.has(key));
+        this.prune_library_overrides();
         this.invalidate_compile_order();
     }
 
@@ -275,19 +281,8 @@ async order(python_path: string, compileOrderPath: string) {
                 logical_list.push({ name: file_inst.logical_name, file_list: [file_inst] });
             }
         });
-        const order = new Map(this.visual_order.map((key, index) => [key, index]));
         logical_list.forEach(logical => {
-            logical.file_list.sort((a, b) => {
-                const indexA = order.get(this.get_visual_key(a.name, a.logical_name));
-                const indexB = order.get(this.get_visual_key(b.name, b.logical_name));
-                if (indexA === undefined) {
-                    return indexB === undefined ? 0 : 1;
-                }
-                if (indexB === undefined) {
-                    return -1;
-                }
-                return indexA - indexB;
-            });
+            logical.file_list = this.sort_by_visual_order(logical.file_list);
         });
         return logical_list;
     }
@@ -402,42 +397,7 @@ async order(python_path: string, compileOrderPath: string) {
         if (removed) {
             this.invalidate_compile_order();
         }
-        return { result: "", successful: true, msg: "" };
-    }
-
-    remove_origin_contribution(
-        name: string,
-        logical_name: string,
-        origin: e_file_origin.OTHER
-    ): t_action_result {
-        if (origin !== e_file_origin.OTHER) {
-            return { result: "", successful: false, msg: "Invalid removable origin" };
-        }
-        const file = this.files.find(item => item.name === name && item.logical_name === logical_name);
-        if (file === undefined || !file.origins?.includes(origin)) {
-            return { result: "", successful: false, msg: "File origin does not exist" };
-        }
-
-        file.origins = file.origins.filter(item => item !== origin);
-        if (!file.is_manual && file.origins.length === 0) {
-            this.files = this.files.filter(item => item !== file);
-            this.remove_visual_key(name, logical_name);
-            this.invalidate_compile_order();
-        }
-        return { result: "", successful: true, msg: "" };
-    }
-
-    remove_manual_contribution(name: string, logical_name: string): t_action_result {
-        const file = this.files.find(item => item.name === name && item.logical_name === logical_name);
-        if (file === undefined || !file.is_manual) {
-            return { result: "", successful: false, msg: "Manual contribution does not exist" };
-        }
-        file.is_manual = false;
-        if ((file.origins?.length ?? 0) === 0) {
-            this.files = this.files.filter(item => item !== file);
-            this.remove_visual_key(name, logical_name);
-            this.invalidate_compile_order();
-        }
+        this.prune_library_overrides();
         return { result: "", successful: true, msg: "" };
     }
 
@@ -458,34 +418,23 @@ async order(python_path: string, compileOrderPath: string) {
             file.name, file.logical_name, file.file_type, file.file_version,
             file.is_include_file, file.include_path, file.source_type
         ]);
-        if (JSON.stringify(compileInputs(this.files)) !== JSON.stringify(compileInputs(candidate.files))) {
-            this.invalidate_compile_order();
-        }
+        const compileInputsChanged = JSON.stringify(compileInputs(this.files)) !==
+            JSON.stringify(compileInputs(candidate.files));
         const available = new Set(candidate.files
             .filter(file => file.name !== "")
             .map(file => candidate.get_visual_key(file.name, file.logical_name)));
         candidate.visual_order = candidate.visual_order.filter(key => available.has(key));
         this.files = candidate.files;
         this.visual_order = candidate.visual_order;
-    }
-
-    add_contributions(files: t_file[], validate_only = false): t_action_result {
-        const candidate = this.copy_for_contributions();
-        for (const file of files) {
-            const result = candidate.add_contribution(file);
-            if (!result.successful) {
-                return { ...result, msg: `File ${file.name} (${file.logical_name}): ${result.msg}` };
-            }
+        if (compileInputsChanged) {
+            this.invalidate_compile_order();
         }
-        if (!validate_only) {
-            this.commit_contributions(candidate);
-        }
-        return { result: "", successful: true, msg: "" };
+        this.prune_library_overrides();
     }
-
 
     replace_watcher_contributions(contributions: { file: t_file; watcher_path: string }[]): t_action_result {
         const candidate = this.copy_for_contributions();
+        const libraryOverrides = new Map(candidate.library_overrides);
         const previous_paths = new Set(candidate.files.flatMap(file => file.watcher_paths ?? []));
         for (const watcher_path of previous_paths) {
             const result = candidate.remove_watcher_contribution(watcher_path);
@@ -493,6 +442,7 @@ async order(python_path: string, compileOrderPath: string) {
                 return result;
             }
         }
+        candidate.library_overrides = libraryOverrides;
 
         for (const { file, watcher_path } of contributions) {
             const result = candidate.add_contribution({
@@ -526,119 +476,6 @@ async order(python_path: string, compileOrderPath: string) {
 
         this.commit_contributions(candidate);
         return { result: "", successful: true, msg: "" };
-    }
-
-    move_file(name: string, from_library: string, to_library: string): t_action_result {
-        const result: t_action_result = {
-            result: "",
-            successful: true,
-            msg: ""
-        };
-
-        if (from_library === to_library) {
-            return result;
-        }
-
-        const file = this.files.find(element =>
-            element.name === name && element.logical_name === from_library
-        );
-
-        if (file === undefined) {
-            result.successful = false;
-            result.msg = "File doesn't exist in the source library";
-            return result;
-        }
-
-        if (this.check_if_exists(name, to_library)) {
-            result.successful = false;
-            result.msg = "The file already exists in the destination library";
-            return result;
-        }
-
-        this.update_override(name, from_library, to_library,
-            file.is_manual && (file.origins?.length ?? 0) === 0);
-
-        this.update_visual_key(name, from_library, to_library);
-        file.logical_name = to_library;
-        this.invalidate_compile_order();
-        return result;
-    }
-
-    move_files(files: { name: string; logical_name: string }[], to_library: string): t_action_result {
-        const result: t_action_result = {
-            result: "",
-            successful: true,
-            msg: ""
-        };
-
-        if (files.length === 0) {
-            return result;
-        }
-
-        // Validate that the selection does not contain duplicate files.
-        const selected_files = new Set(files.map(file =>
-            JSON.stringify([file.name, file.logical_name])
-        ));
-
-        if (selected_files.size !== files.length) {
-            result.successful = false;
-            result.msg = "The selection contains duplicate files";
-            return result;
-        }
-
-        // Validate all files before changing anything.
-        const files_to_move: t_file[] = [];
-        const destinationNames = new Set<string>();
-
-        for (const selected_file of files) {
-            const file = this.files.find(element =>
-                element.name === selected_file.name &&
-                element.logical_name === selected_file.logical_name
-            );
-
-            if (file === undefined) {
-                result.successful = false;
-                result.msg = `File doesn't exist in its source library: ${selected_file.name}`;
-                return result;
-            }
-
-            if (destinationNames.has(file.name)) {
-                result.successful = false;
-                result.msg = "The selection contains the same file from different libraries";
-                return result;
-            }
-            destinationNames.add(file.name);
-
-            if (
-                selected_file.logical_name !== to_library &&
-                this.check_if_exists(selected_file.name, to_library)
-            ) {
-                result.successful = false;
-                result.msg = `The file already exists in the destination library: ${selected_file.name}`;
-                return result;
-            }
-
-            files_to_move.push(file);
-        }
-
-        const changesLibrary = files_to_move.some(file => file.logical_name !== to_library);
-
-        // Move all selected files to the destination library.
-        files_to_move.forEach(file => {
-            this.update_override(
-                file.name,
-                file.logical_name,
-                to_library,
-                file.is_manual && (file.origins?.length ?? 0) === 0
-            );
-
-            this.update_visual_key(file.name, file.logical_name, to_library);
-            file.logical_name = to_library;
-        });
-        if (changesLibrary) {
-            this.invalidate_compile_order();
-        }
-        return result;
     }
 
     move_and_reorder_files(
@@ -731,92 +568,6 @@ async order(python_path: string, compileOrderPath: string) {
         return result;
     }
 
-    reorder_file(name: string, library: string, new_index: number): t_action_result {
-        const result: t_action_result = {
-            result: "",
-            successful: true,
-            msg: ""
-        };
-
-        const library_files = this.get_visual_files(library);
-
-        const current_index = library_files.findIndex(file =>
-            file.name === name
-        );
-
-        if (current_index === -1) {
-            result.successful = false;
-            result.msg = "File doesn't exist in the specified library";
-            return result;
-        }
-
-        if (!Number.isInteger(new_index) || new_index < 0 || new_index >= library_files.length) {
-            result.successful = false;
-            result.msg = "Invalid file position";
-            return result;
-        }
-
-        const file = library_files.splice(current_index, 1)[0];
-        library_files.splice(new_index, 0, file);
-
-        this.set_library_visual_order(library, library_files);
-        return result;
-    }
-
-    reorder_files(names: string[], library: string, new_index: number): t_action_result {
-        const result: t_action_result = {
-            result: "",
-            successful: true,
-            msg: ""
-        };
-
-        if (names.length === 0) {
-            return result;
-        }
-
-        // Validate that the selection does not contain duplicate files.
-        const selected_names = new Set(names);
-
-        if (selected_names.size !== names.length) {
-            result.successful = false;
-            result.msg = "The selection contains duplicate files";
-            return result;
-        }
-
-        const library_files = this.get_visual_files(library);
-
-        const selected_files: t_file[] = [];
-
-        for (const name of names) {
-            const file = library_files.find(element => element.name === name);
-
-            if (file === undefined) {
-                result.successful = false;
-                result.msg = `File doesn't exist in the specified library: ${name}`;
-                return result;
-            }
-
-            selected_files.push(file);
-        }
-
-        const remaining_files = library_files.filter(file =>
-            !selected_names.has(file.name)
-        );
-
-        if (!Number.isInteger(new_index) || new_index < 0 ||
-            new_index > remaining_files.length
-        ) {
-            result.successful = false;
-            result.msg = "Invalid file position";
-            return result;
-        }
-
-        remaining_files.splice(new_index, 0, ...selected_files);
-
-        this.set_library_visual_order(library, remaining_files);
-        return result;
-    }
-
     configureSource(name: string, logical_name: string, fileType: LANGUAGE, fileVersion: t_version_inst,
         sourceType: e_source_type): t_action_result {
 
@@ -864,6 +615,7 @@ async order(python_path: string, compileOrderPath: string) {
         this.files = new_files;
         this.remove_visual_key(name, logical_name);
         this.invalidate_compile_order();
+        this.prune_library_overrides();
         return result;
     }
 
@@ -875,6 +627,7 @@ async order(python_path: string, compileOrderPath: string) {
         files_to_delete.forEach(file => this.remove_visual_key(file.name, logical_name));
         this.files = this.files.filter(file => file.logical_name !== logical_name);
         this.invalidate_compile_order();
+        this.prune_library_overrides();
         return { result: "", successful: true, msg: "" };
     }
 
