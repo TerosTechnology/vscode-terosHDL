@@ -180,7 +180,7 @@ describe('Project Manager Utils', () => {
             source_type: 'NONE',
         });
 
-        const visualFiles = [
+        const canonicalFiles = [
             createFile('file1.vhd'),
             createFile('file2.vhd'),
         ];
@@ -205,7 +205,7 @@ describe('Project Manager Utils', () => {
                 },
             },
             file_manager: {
-                get: jest.fn().mockReturnValue(visualFiles),
+                get: jest.fn().mockReturnValue(canonicalFiles),
                 get_compile_order: jest.fn().mockReturnValue(compileFiles),
             },
             toplevel_path_manager: {
@@ -219,12 +219,12 @@ describe('Project Manager Utils', () => {
             },
         });
 
-        test('uses visual order by default', () => {
+        test('uses canonical file order by default', () => {
             const project = createProject();
 
             const result = get_edam_json(project as any, []);
 
-            expect(result.files).toBe(visualFiles);
+            expect(result.files).toBe(canonicalFiles);
             expect(project.file_manager.get).toHaveBeenCalledWith(undefined);
             expect(project.file_manager.get_compile_order).not.toHaveBeenCalled();
         });
@@ -239,7 +239,7 @@ describe('Project Manager Utils', () => {
             expect(project.file_manager.get).not.toHaveBeenCalled();
         });
 
-        test('uses visual order when reference path is provided', () => {
+        test('uses the path-relative file list when a reference path is provided', () => {
             const project = createProject();
             const referencePath = '/tmp/reference';
 

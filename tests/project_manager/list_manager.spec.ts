@@ -46,6 +46,30 @@ describe('list_manager: file', () => {
         source_type: e_source_type.NONE,
     });
 
+    const refreshWatcher = (file: t_file) => file_manager.replace_watcher_contributions([{
+        file: { ...file, origins: undefined, watcher_paths: undefined },
+        watcher_path: '/watchers/files.csv',
+    }]);
+
+    const moveFilesToEnd = (files: { name: string; logical_name: string }[], library: string) => {
+        const selected = new Set(files.map(file => JSON.stringify([file.name, file.logical_name])));
+        const remaining = file_manager.get_by_logical_name()
+            .find(item => item.name === library)?.file_list
+            .filter(file => file.name !== "" &&
+                !selected.has(JSON.stringify([file.name, file.logical_name]))).length ?? 0;
+        return file_manager.move_and_reorder_files(files, library, remaining);
+    };
+
+    const reorderFileAt = (name: string, library: string, index: number) =>
+        file_manager.move_and_reorder_files([{ name, logical_name: library }], library, index);
+
+    const reorderFilesAt = (names: string[], library: string, index: number) =>
+        file_manager.move_and_reorder_files(
+            names.map(name => ({ name, logical_name: library })),
+            library,
+            index
+        );
+
     const calculateCompileOrder = async (fileOrder: t_file[]) => {
         jest.spyOn(Dependency_graph.prototype, 'get_compile_order').mockResolvedValue({
             file_order: fileOrder,
@@ -175,14 +199,13 @@ describe('list_manager: file', () => {
         const file = createFile('file.vhd', 'work');
         file_manager.add(file);
 
-        expect(file_manager.move_file(file.name, 'work', 'custom_lib').successful).toBe(true);
-        file_manager.clear_automatic_files();
-        file_manager.add(file);
+        expect(moveFilesToEnd([{ name: file.name, logical_name: 'work' }], 'custom_lib').successful).toBe(true);
+        expect(refreshWatcher(file).successful).toBe(true);
+        expect(refreshWatcher(file).successful).toBe(true);
         expect(file_manager.get()[0].logical_name).toBe('custom_lib');
 
-        expect(file_manager.move_file(file.name, 'custom_lib', 'another_lib').successful).toBe(true);
-        file_manager.clear_automatic_files();
-        file_manager.add(file);
+        expect(moveFilesToEnd([{ name: file.name, logical_name: 'custom_lib' }], 'another_lib').successful).toBe(true);
+        expect(refreshWatcher(file).successful).toBe(true);
         expect(file_manager.get()[0].logical_name).toBe('another_lib');
         expect(Array.from(file_manager['library_overrides'].values())).toEqual([{
             name: file.name,
@@ -190,11 +213,65 @@ describe('list_manager: file', () => {
             target_library: 'another_lib',
         }]);
 
-        expect(file_manager.move_file(file.name, 'another_lib', 'work').successful).toBe(true);
+        expect(moveFilesToEnd([{ name: file.name, logical_name: 'another_lib' }], 'work').successful).toBe(true);
         expect(file_manager['library_overrides'].size).toBe(0);
-        file_manager.clear_automatic_files();
-        file_manager.add(file);
+        expect(refreshWatcher(file).successful).toBe(true);
         expect(file_manager.get()[0].logical_name).toBe('work');
+    });
+
+    test('prunes an override when its destination library is deleted', () => {
+        const file = {
+            ...createFile('file.vhd', 'work'),
+            origins: [e_file_origin.WATCHER],
+            watcher_paths: ['/watchers/files.csv'],
+        };
+        expect(file_manager.add_contribution(file).successful).toBe(true);
+        expect(moveFilesToEnd([{ name: file.name, logical_name: 'work' }], 'custom_lib').successful).toBe(true);
+
+        expect(file_manager.delete_by_logical_name('custom_lib').successful).toBe(true);
+        expect(file_manager.get_library_overrides()).toHaveLength(0);
+
+        expect(refreshWatcher(file).successful).toBe(true);
+        expect(file_manager.get()).toEqual([expect.objectContaining({
+            name: file.name,
+            logical_name: 'work',
+            origins: [e_file_origin.WATCHER],
+            watcher_paths: ['/watchers/files.csv'],
+        })]);
+        expect(file_manager.get_library_overrides()).toHaveLength(0);
+    });
+
+    test('prunes overrides when clearing automatic files', () => {
+        const file = {
+            ...createFile('file.vhd', 'work'),
+            origins: [e_file_origin.WATCHER],
+            watcher_paths: ['/watchers/files.csv'],
+        };
+        expect(file_manager.add_contribution(file).successful).toBe(true);
+        expect(moveFilesToEnd([{ name: file.name, logical_name: 'work' }], 'custom_lib').successful).toBe(true);
+
+        file_manager.clear_automatic_files();
+
+        expect(file_manager.get_library_overrides()).toHaveLength(0);
+    });
+
+    test('prunes library overrides when the automatic source disappears', () => {
+        const file = {
+            ...createFile('file.vhd', 'work'),
+            origins: [e_file_origin.WATCHER],
+            watcher_paths: ['/project/files.csv'],
+        };
+        expect(file_manager.add_contribution(file).successful).toBe(true);
+        expect(moveFilesToEnd([{ name: file.name, logical_name: 'work' }], 'custom_lib').successful).toBe(true);
+        expect(file_manager.get_library_overrides()).toEqual([{
+            name: file.name,
+            original_library: 'work',
+            target_library: 'custom_lib',
+        }]);
+
+        expect(file_manager.replace_watcher_contributions([]).successful).toBe(true);
+
+        expect(file_manager.get_library_overrides()).toHaveLength(0);
     });
 
     test('preserves bulk moves on reload without applying overrides to manual files', () => {
@@ -203,14 +280,14 @@ describe('list_manager: file', () => {
         file_manager.add(automatic);
         file_manager.add(manual);
 
-        const result = file_manager.move_files([
+        const result = moveFilesToEnd([
             { name: automatic.name, logical_name: 'work' },
             { name: manual.name, logical_name: 'work' },
         ], 'custom_lib');
         expect(result.successful).toBe(true);
 
-        file_manager.clear_automatic_files();
-        file_manager.add(automatic);
+        expect(refreshWatcher(automatic).successful).toBe(true);
+        expect(refreshWatcher(automatic).successful).toBe(true);
         expect(file_manager.get().map(file => [file.name, file.logical_name])).toEqual([
             ['manual.vhd', 'custom_lib'],
             ['automatic.vhd', 'custom_lib'],
@@ -231,9 +308,8 @@ describe('list_manager: file', () => {
             ['custom_lib', 'another_lib'],
             ['another_lib', 'work'],
         ]) {
-            expect(file_manager.move_files([{ name: file.name, logical_name: from }], to).successful).toBe(true);
-            file_manager.clear_automatic_files();
-            file_manager.add(file);
+            expect(moveFilesToEnd([{ name: file.name, logical_name: from }], to).successful).toBe(true);
+            expect(refreshWatcher(file).successful).toBe(true);
             expect(file_manager.get()[0].logical_name).toBe(to);
         }
 
@@ -245,7 +321,7 @@ describe('list_manager: file', () => {
         file_manager.add(file);
         file_manager.add({ ...file, logical_name: 'other' });
 
-        const result = file_manager.move_files([
+        const result = moveFilesToEnd([
             { name: file.name, logical_name: 'work' },
             { name: file.name, logical_name: 'other' },
         ], 'target');
@@ -255,12 +331,12 @@ describe('list_manager: file', () => {
         expect(file_manager['library_overrides'].size).toBe(0);
     });
 
-    test('move_files identifies duplicate selections by name and library', () => {
+    test('moves a same-named source from one library without affecting the other', () => {
         const file = createFile('shared.vhd', 'work');
         file_manager.add(file);
         file_manager.add({ ...file, logical_name: 'other' });
 
-        const result = file_manager.move_files([
+        const result = moveFilesToEnd([
             { name: file.name, logical_name: 'work' },
         ], 'target');
 
@@ -544,6 +620,23 @@ describe('list_manager: file', () => {
         ]);
     });
 
+    test('compile-order fallback keeps library files before root files after invalidation', async () => {
+        const rootFile = createFile('root.py', '');
+        const libraryFile = createFile('library.py', 'library');
+        const addedRootFile = createFile('added-root.py', '');
+        file_manager.add(rootFile);
+        file_manager.add(libraryFile);
+        await calculateCompileOrder([rootFile, libraryFile]);
+
+        file_manager.add(addedRootFile);
+
+        expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
+            'library.py',
+            'root.py',
+            'added-root.py',
+        ]);
+    });
+
     test('moving a file invalidates compile order', async () => {
         const file1 = createFile('file1.py', 'library1');
         const file2 = createFile('file2.py', 'library1');
@@ -553,7 +646,7 @@ describe('list_manager: file', () => {
 
         await calculateCompileOrder([file2, file1]);
 
-        file_manager.move_file('file1.py', 'library1', 'library2');
+        moveFilesToEnd([{ name: 'file1.py', logical_name: 'library1' }], 'library2');
 
         expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
             'file1.py',
@@ -570,7 +663,7 @@ describe('list_manager: file', () => {
 
         await calculateCompileOrder([file2, file1]);
 
-        file_manager.reorder_file('file1.py', 'library', 1);
+        reorderFileAt('file1.py', 'library', 1);
 
         expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
             'file2.py',
@@ -588,7 +681,7 @@ describe('list_manager: file', () => {
         file_manager.add(pkg);
         file_manager.add(top);
 
-        const result = file_manager.reorder_file('top.vhd', 'library', 0);
+        const result = reorderFileAt('top.vhd', 'library', 0);
 
         expect(result.successful).toBe(true);
         expect(file_manager.get_by_logical_name()[0].file_list.map(file => file.name)).toEqual([
@@ -607,7 +700,7 @@ describe('list_manager: file', () => {
         const top = createFile('top.vhd');
         file_manager.add(pkg);
         file_manager.add(top);
-        file_manager.reorder_file('top.vhd', 'library', 0);
+        reorderFileAt('top.vhd', 'library', 0);
 
         const restored = new File_manager();
         restored.add(pkg);
@@ -649,7 +742,7 @@ describe('list_manager: file', () => {
 
         await calculateCompileOrder([file2, file1]);
 
-        file_manager.move_files([
+        moveFilesToEnd([
             { name: 'file1.py', logical_name: 'library1' }
         ], 'library2');
 
@@ -670,7 +763,7 @@ describe('list_manager: file', () => {
 
         await calculateCompileOrder([file3, file2, file1]);
 
-        file_manager.reorder_files(['file1.py', 'file2.py'], 'library', 1);
+        reorderFilesAt(['file1.py', 'file2.py'], 'library', 1);
 
         expect(file_manager.get_compile_order().map(file => file.name)).toEqual([
             'file3.py',
@@ -820,7 +913,7 @@ describe('list_manager: file', () => {
         ]);
     });
 
-    test('reorder_files preserves files from other libraries', () => {
+    test('reordering preserves files from other libraries', () => {
         const file1 = createFile('file1.py', 'library1');
         const file2 = createFile('file2.py', 'library1');
         const file3 = createFile('file3.py', 'library2');
@@ -830,7 +923,7 @@ describe('list_manager: file', () => {
         file_manager.add(file3);
         file_manager.add_logical('library3');
 
-        const result = file_manager.reorder_files(
+        const result = reorderFilesAt(
             ['file1.py'],
             'library1',
             1
@@ -863,31 +956,29 @@ describe('list_manager: file', () => {
         expect(result.msg).toBe("Toplevel path doesn't exist");
     });
 
-    test('reorder_files fails when a file belongs to another library', () => {
+    test('reorder fails when a file belongs to another library', () => {
         const file1 = createFile('file1.py', 'library1');
         const file2 = createFile('file2.py', 'library2');
 
         file_manager.add(file1);
         file_manager.add(file2);
 
-        const result = file_manager.reorder_files(
+        const result = reorderFilesAt(
             ['file2.py'],
             'library1',
             0
         );
 
         expect(result.successful).toBe(false);
-        expect(result.msg).toBe(
-            "File doesn't exist in the specified library: file2.py"
-        );
+        expect(result.msg).toBe("File doesn't exist in its source library: file2.py");
     });
 
-    test('reorder_files fails with a negative position', () => {
+    test('reorder fails with a negative position', () => {
         const file1 = createFile('file1.py', 'library1');
 
         file_manager.add(file1);
 
-        const result = file_manager.reorder_files(
+        const result = reorderFilesAt(
             ['file1.py'],
             'library1',
             -1
@@ -897,14 +988,14 @@ describe('list_manager: file', () => {
         expect(result.msg).toBe('Invalid file position');
     });
 
-    test('reorder_files fails with an out-of-range position', () => {
+    test('reorder fails with an out-of-range position', () => {
         const file1 = createFile('file1.py', 'library1');
         const file2 = createFile('file2.py', 'library1');
 
         file_manager.add(file1);
         file_manager.add(file2);
 
-        const result = file_manager.reorder_files(
+        const result = reorderFilesAt(
             ['file1.py'],
             'library1',
             2
@@ -914,21 +1005,16 @@ describe('list_manager: file', () => {
         expect(result.msg).toBe('Invalid file position');
     });
 
-    test('moving an automatic file persists its library after clearing automatic files', () => {
+    test('moving an automatic file persists its library after a watcher refresh', () => {
         const file = createFile('file1.py', 'library1');
 
         file_manager.add(file);
 
-        const result = file_manager.move_file(
-            'file1.py',
-            'library1',
-            'library2'
-        );
+        const result = moveFilesToEnd([{ name: 'file1.py', logical_name: 'library1' }], 'library2');
 
         expect(result.successful).toBe(true);
 
-        file_manager.clear_automatic_files();
-        file_manager.add(file);
+        expect(refreshWatcher(file).successful).toBe(true);
 
         expect(file_manager.get()).toHaveLength(1);
         expect(file_manager.get()[0]).toEqual(
@@ -945,23 +1031,18 @@ describe('list_manager: file', () => {
 
         file_manager.add(file);
 
-        const first_result = file_manager.move_file(
-            'file1.py',
-            'library1',
-            'library2'
-        );
+        const first_result = moveFilesToEnd([
+            { name: 'file1.py', logical_name: 'library1' }
+        ], 'library2');
 
-        const second_result = file_manager.move_file(
-            'file1.py',
-            'library2',
-            'library3'
-        );
+        const second_result = moveFilesToEnd([
+            { name: 'file1.py', logical_name: 'library2' }
+        ], 'library3');
 
         expect(first_result.successful).toBe(true);
         expect(second_result.successful).toBe(true);
 
-        file_manager.clear_automatic_files();
-        file_manager.add(file);
+        expect(refreshWatcher(file).successful).toBe(true);
 
         expect(file_manager.get()).toHaveLength(1);
         expect(file_manager.get()[0].logical_name).toBe('library3');
@@ -972,17 +1053,14 @@ describe('list_manager: file', () => {
 
         file_manager.add(file);
 
-        file_manager.move_file('file1.py', 'library1', 'library2');
+        moveFilesToEnd([{ name: 'file1.py', logical_name: 'library1' }], 'library2');
 
-        const result = file_manager.move_file(
-            'file1.py',
-            'library2',
-            'library1'
-        );
+        const result = moveFilesToEnd([
+            { name: 'file1.py', logical_name: 'library2' }
+        ], 'library1');
 
         expect(result.successful).toBe(true);
-        file_manager.clear_automatic_files();
-        file_manager.add(file);
+        expect(refreshWatcher(file).successful).toBe(true);
 
         expect(file_manager.get()).toHaveLength(1);
         expect(file_manager.get()[0].logical_name).toBe('library1');
