@@ -31,6 +31,10 @@ The toolbox tries to be as much self-contained as possible and simplify the inst
 
 ![TerosHDL](https://github.com/TerosTechnology/vscode-terosHDL/blob/dev//resources/images/gui.gif?raw=true)
 
+## Source file ordering
+
+The Files view keeps its visual order separate from the order used for compilation. Dragging files within a library changes their displayed order; dropping files onto another library moves them there. Compilation order is calculated independently from source dependencies and any configured manual compilation order, so a visual reorder does not change it.
+
 ## Development
 
 if you want to contribute with a bug fix or new feature implementation you can use the following steps:
