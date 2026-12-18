@@ -28,20 +28,16 @@ import { get_os } from 'colibri/process/utils';
 import { OS } from 'colibri/process/common';
 import * as file_utils from 'colibri/utils/file_utils';
 import { e_tools_general_waveform_viewer } from 'colibri/config/config_declaration';
-import { OpenFPGALoaderManager } from '../openfpgaloader/manager';
-import { OpenFPGALoader_webview_manager } from '../openfpgaloader/webview/openfpgaloader_webview_manager';
-
 
 export class Comander {
 
     private manager: Multi_project_manager;
     private report_webview: Base_webview;
 
-    constructor(context: vscode.ExtensionContext, manager: Multi_project_manager, openfpgaloader_manager: OpenFPGALoaderManager) {
+    constructor(context: vscode.ExtensionContext, manager: Multi_project_manager) {
         this.manager = manager;
         this.report_webview = new Base_webview(context);
     }
-
 
     public init() {
         vscode.commands.registerCommand("teroshdl.open", (ags) => this.open_file(ags));

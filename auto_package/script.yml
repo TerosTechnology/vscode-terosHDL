@@ -8,7 +8,7 @@
   command: "npm run generate-examples & npm run compile"
 
 - name: "compile"
-  command: "npm run-script copy-files && npm run-script build-webviews && npm run-script build-webviews-configuration && tsc -p ./"
+  command: "npm run-script copy-files && npm run-script build-webviews && npm run-script build-webviews-configuration && npm run-script build-webviews-openfpgaloader && tsc -p ./"
 
 - name: "lint"
   command: "eslint src"
@@ -36,6 +36,9 @@
 
 - name : "build-webviews-configuration"
   command: "cross-env NODE_ENV=production node resources/webviews/fileConfiguration/esbuild.js"
+
+- name : "build-webviews-openfpgaloader"
+  command: "cross-env NODE_ENV=production node resources/webviews/openfpgaloader/esbuild.js"
 
 - name : "compile-esbuild"
   command: "cross-env NODE_ENV=production node ./esbuild.js"

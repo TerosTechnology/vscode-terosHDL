@@ -48,6 +48,7 @@ import { GlobalConfigManager } from 'colibri/config/config_manager';
 import { configCheckerManager } from './features/configChecker/manager';
 import { getVSCodeWorkspaceStorage } from './features/utils/utils';
 import { OpenFPGALoaderManager } from './features/openfpgaloader/manager';
+import { OpenFPGALoader_webview_manager } from './features/openfpgaloader/webview/openfpgaloader_webview_manager';
 
 const CONFIG_FILENAME = '.teroshdl2_config.json';
 const PRJ_FILENAME = '.teroshdl2_prj.json';
@@ -58,7 +59,6 @@ export class Teroshdl {
     private emitterProject = new ProjectEmitter();
     private logView: LogView;
     private timingView: TimingReportView;
-    private openfpgaloader_manager: OpenFPGALoaderManager;
     private languageProviderManager: LanguageProviderManager;
     private rustHDLFilePath: string;
     private veribleLSFilePath: string;
@@ -140,7 +140,8 @@ export class Teroshdl {
     }
 
     private init_openfpgaloader() {
-        this.openfpgaloader_manager = new OpenFPGALoaderManager(this.context, this.manager);
+        const openfpgaloaderManager = new OpenFPGALoaderManager(this.context, this.manager);
+        new OpenFPGALoader_webview_manager(this.context, this.manager, openfpgaloaderManager);
     }
 
     private init_configChecker(
@@ -219,7 +220,7 @@ export class Teroshdl {
     }
 
     private init_comander() {
-        new Comander(this.context, this.manager, this.openfpgaloader_manager).init();
+        new Comander(this.context, this.manager).init();
     }
 
     public async deactivate() {
