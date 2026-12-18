@@ -18,6 +18,24 @@ jobs:
           npm install
           npm run lint
 
+  generated-files:
+    name: Generated files
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install generator dependencies
+        run: pip install jinja2 pyyaml
+
+      - name: Check generated files are up to date
+        run: python3 tests/check_generated_files.py
+
   tests:
     name: Tests
     runs-on: ubuntu-22.04
