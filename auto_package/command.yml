@@ -281,7 +281,7 @@
 
 - name: openfpgaloader
   title: "OpenFPGALoader"
-  icon: device
+  icon: circuit-board
   where: ["editor/title"]
 
 - name: state_machine.viewer
