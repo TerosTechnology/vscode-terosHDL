@@ -23,8 +23,15 @@ import { Project_manager } from '../../src/colibri/project_manager/project_manag
 import { QuartusProjectManager } from '../../src/colibri/project_manager/tool/quartus/quartusProjectManager';
 import { save_file_sync, read_file_sync } from '../../src/colibri/utils/file_utils';
 import { ProjectEmitter } from '../../src/colibri/project_manager/projectEmitter';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 const sync_file_path = "/tmp/sync_file_path.json";
+
+// Projects loaded without project_disk_path create their build folder here
+const buildBasePath = fs.mkdtempSync(path.join(os.tmpdir(), 'teroshdl-multi-prj-'));
+afterAll(() => fs.rmSync(buildBasePath, { recursive: true, force: true }));
 
 const emitter = new ProjectEmitter();
 
@@ -597,7 +604,7 @@ describe('MultiProjectManager', () => {
                 project_list: [],
             }));
 
-            await multiProjectManager.load(emitter, "");
+            await multiProjectManager.load(emitter, buildBasePath);
 
             expect(() => {
                 multiProjectManager.get_selected_project();
@@ -613,7 +620,7 @@ describe('MultiProjectManager', () => {
                     project_list: Array.from({ length: num_projects }, (_, i) => ({ name: `Project${i + 1}` })),
                 }));
 
-                await multiProjectManager.load(emitter, "");
+                await multiProjectManager.load(emitter, buildBasePath);
 
                 expect(multiProjectManager.get_selected_project().get_name()).toBe("Project1");
                 for (let i = 1; i <= num_projects; i++) {
@@ -630,7 +637,7 @@ describe('MultiProjectManager', () => {
                     project_list: Array.from({ length: num_projects }, (_, i) => ({ name: `Project${i + 1}` })),
                 }));
 
-                await multiProjectManager.load(emitter, "");
+                await multiProjectManager.load(emitter, buildBasePath);
 
                 expect(() => {
                     multiProjectManager.get_selected_project();
@@ -648,7 +655,7 @@ describe('MultiProjectManager', () => {
                 project_list: [],
             }));
 
-            await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+            await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
             expect(() => {
                 multiProjectManager.get_selected_project();
@@ -667,7 +674,7 @@ describe('MultiProjectManager', () => {
                     ],
                 }));
 
-                await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+                await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
                 expect(multiProjectManager.get_selected_project().get_name()).toBe("Project3");
                 expect(multiProjectManager.get_projects().length).toBe(2);
@@ -690,7 +697,7 @@ describe('MultiProjectManager', () => {
                     ],
                 }));
 
-                await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+                await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
                 expect(() => {
                     multiProjectManager.get_selected_project();
@@ -715,7 +722,7 @@ describe('MultiProjectManager', () => {
                 project_list: [{ name: "Project1" }, { name: "Project2" }],
             }));
 
-            await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+            await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
             expect(() => {
                 multiProjectManager.get_selected_project();
@@ -732,7 +739,7 @@ describe('MultiProjectManager', () => {
                 project_list: { name: "Project1" },
             }));
 
-            await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+            await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
             expect(() => {
                 multiProjectManager.get_selected_project();
@@ -747,7 +754,7 @@ describe('MultiProjectManager', () => {
                 project_list: [{ name: "Project1" }, { name: "Project2" }, { name: "Project1" }],
             }));
 
-            await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+            await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
             expect(multiProjectManager.get_selected_project().get_name()).toBe("Project1");
             expect(multiProjectManager.get_projects().length).toBe(2);
@@ -765,7 +772,7 @@ describe('MultiProjectManager', () => {
                 }));
                 create_project_with_name_and_add("Project1");
 
-                await multiProjectManager.load(emitter, "");
+                await multiProjectManager.load(emitter, buildBasePath);
 
                 expect(() => {
                     multiProjectManager.get_selected_project();
@@ -781,7 +788,7 @@ describe('MultiProjectManager', () => {
                 }));
                 create_project_with_name_and_add("Project1");
 
-                await multiProjectManager.load(emitter, "");
+                await multiProjectManager.load(emitter, buildBasePath);
 
                 expect(multiProjectManager.get_selected_project().get_name()).toBe("Project2");
                 expect(multiProjectManager.get_projects().length).toBe(1);
@@ -799,7 +806,7 @@ describe('MultiProjectManager', () => {
                 }));
                 create_project_with_name_and_add("Project1");
 
-                await expect(multiProjectManager.load(emitter, "")).rejects.toThrow();
+                await expect(multiProjectManager.load(emitter, buildBasePath)).rejects.toThrow();
 
                 expect(() => {
                     multiProjectManager.get_selected_project();
@@ -825,7 +832,7 @@ describe('MultiProjectManager', () => {
                 ],
             }));
 
-            await multiProjectManager.load(emitter, "");
+            await multiProjectManager.load(emitter, buildBasePath);
 
             expect(QuartusProjectManager.fromJson).toHaveBeenCalledTimes(1);
             expect(Project_manager.fromJson).toHaveBeenCalledTimes(1);

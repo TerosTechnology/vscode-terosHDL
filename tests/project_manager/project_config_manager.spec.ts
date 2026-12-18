@@ -21,6 +21,9 @@ import { Project_manager } from "../../src/colibri/project_manager/project_manag
 import { GlobalConfigManager } from "../../src/colibri/config/config_manager";
 import { get_default_config } from "../../src/colibri/config/config_declaration";
 import { ProjectEmitter } from "../../src/colibri/project_manager/projectEmitter";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 
 describe('ProjectManager Configuration', () => {
 
@@ -204,9 +207,15 @@ describe('ProjectManager Configuration', () => {
         originalConfig.general.general.pypath = "my/path";
         projectManager.set_config(originalConfig);
 
-        const newProjectManager = await Project_manager.fromJson(projectManager.get_edam_json(), "", new ProjectEmitter(), "");
+        const buildBasePath = fs.mkdtempSync(path.join(os.tmpdir(), 'teroshdl-prj-'));
+        try {
+            const newProjectManager = await Project_manager.fromJson(
+                projectManager.get_edam_json(), "", new ProjectEmitter(), buildBasePath);
 
-        expect(newProjectManager.get_config()).toEqual(originalConfig);
+            expect(newProjectManager.get_config()).toEqual(originalConfig);
+        } finally {
+            fs.rmSync(buildBasePath, { recursive: true, force: true });
+        }
     });
 
 });

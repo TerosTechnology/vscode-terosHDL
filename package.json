@@ -397,6 +397,12 @@
                         
                 ,{
                     "when": "resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == vhdl",
+                    "command": "teroshdl.openfpgaloader",
+                    "group": "navigation"
+                }
+                        
+                ,{
+                    "when": "resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == vhdl",
                     "command": "teroshdl.state_machine.viewer",
                     "group": "navigation"
                 }
@@ -437,6 +443,14 @@
             {
                 "command": "teroshdl.verifySetup",
                 "title": "TerosHDL: Verify Setup"
+            }, 
+            {
+                "command": "teroshdl.devices.detect",
+                "title": "TerosHDL: Detect OpenFPGALoader Devices"
+            }, 
+            {
+                "command": "teroshdl.devices.load_bitstream",
+                "title": "TerosHDL: Load OpenFPGALoader Bitstream"
             }, 
             {
                 "command": "teroshdl.waveform",
@@ -739,6 +753,14 @@
                 "title": "TerosHDL: Generate template"
             }, 
             {
+                "command": "teroshdl.openfpgaloader",
+                "icon": {
+                    "light": "resources/icon/light/circuit-board.svg",
+                    "dark": "resources/icon/dark/circuit-board.svg"
+                },
+                "title": "OpenFPGALoader"
+            }, 
+            {
                 "command": "teroshdl.state_machine.viewer",
                 "icon": {
                     "light": "resources/icon/light/state-machine.svg",
@@ -931,7 +953,7 @@
         "build-package": "cd auto_package && ./gen.sh", 
         "clean": "shx rm -rf out", 
         "vscode:prepublish": "npm run generate-examples & npm run compile", 
-        "compile": "npm run-script copy-files && npm run-script build-webviews && npm run-script build-webviews-configuration && tsc -p ./", 
+        "compile": "npm run-script copy-files && npm run-script build-webviews && npm run-script build-webviews-configuration && npm run-script build-webviews-openfpgaloader && tsc -p ./", 
         "lint": "eslint src", 
         "watch": "npm run-script copy-files && tsc --watch --p ./tsconfig.json && nodemon --ignore 'resources/webviews/reporters/**/wb/' --watch resources/webviews/reporters -e js,ts,tsx,html --exec \"npm run-script build-webviews\"", 
         "generate-examples": "cd ./resources/project_manager; ./copy_examples.sh", 
@@ -941,6 +963,7 @@
         "auto-package": "cd auto_package & ./gen.sh", 
         "build-webviews": "cross-env NODE_ENV=production node resources/webviews/reporters/esbuild.js", 
         "build-webviews-configuration": "cross-env NODE_ENV=production node resources/webviews/fileConfiguration/esbuild.js", 
+        "build-webviews-openfpgaloader": "cross-env NODE_ENV=production node resources/webviews/openfpgaloader/esbuild.js", 
         "compile-esbuild": "cross-env NODE_ENV=production node ./esbuild.js", 
         "copy-files": "python3 copy_files.py ", 
         "test": "node --trace-warnings --experimental-vm-modules ./node_modules/.bin/jest --forceExit --runInBand --config ./jest.config.json", 

@@ -47,6 +47,8 @@ import { get_home_directory } from 'colibri/process/utils';
 import { GlobalConfigManager } from 'colibri/config/config_manager';
 import { configCheckerManager } from './features/configChecker/manager';
 import { getVSCodeWorkspaceStorage } from './features/utils/utils';
+import { OpenFPGALoaderManager } from './features/openfpgaloader/manager';
+import { OpenFPGALoader_webview_manager } from './features/openfpgaloader/webview/openfpgaloader_webview_manager';
 
 const CONFIG_FILENAME = '.teroshdl2_config.json';
 const PRJ_FILENAME = '.teroshdl2_prj.json';
@@ -82,6 +84,8 @@ export class Teroshdl {
 
     public async init_teroshdl() {
         await this.init_multi_project_manager();
+
+        this.init_openfpgaloader();
 
         await this.init_language_provider();
         debugLogger.info('activated language provider');
@@ -133,6 +137,11 @@ export class Teroshdl {
         } catch (error) {
             debugLogger.warn('There have been errors loading project list from disk.');
         }
+    }
+
+    private init_openfpgaloader() {
+        const openfpgaloaderManager = new OpenFPGALoaderManager(this.context, this.manager);
+        new OpenFPGALoader_webview_manager(this.context, this.manager, openfpgaloaderManager);
     }
 
     private init_configChecker(

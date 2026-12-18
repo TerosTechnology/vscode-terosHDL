@@ -14,6 +14,11 @@
 - name: verifySetup
   title: "TerosHDL: Verify Setup" 
 
+- name: devices.detect
+  title: "TerosHDL: Detect OpenFPGALoader Devices"
+
+- name: devices.load_bitstream
+  title: "TerosHDL: Load OpenFPGALoader Bitstream"
 ################################################################################
 # VSCode tree
 ################################################################################
@@ -272,6 +277,11 @@
 - name: generate_template
   title: "TerosHDL: Generate template"
   icon: file-code
+  where: ["editor/title"]
+
+- name: openfpgaloader
+  title: "OpenFPGALoader"
+  icon: circuit-board
   where: ["editor/title"]
 
 - name: state_machine.viewer

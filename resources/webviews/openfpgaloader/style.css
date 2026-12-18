@@ -1,0 +1,163 @@
+body {
+    font-family: var(--vscode-font-family);
+    background-color: var(--vscode-editor-background);
+    color: var(--vscode-editor-foreground);
+    margin: 0;
+    padding: 10px;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.card {
+    background-color: var(--vscode-sideBar-background);
+    border: 1px solid var(--vscode-widget-border);
+    border-radius: 4px;
+}
+
+.card-header {
+    padding: 8px 12px;
+    background-color: var(--vscode-sideBar-container);
+    font-size: 12px;
+    font-weight: bold;
+    border-bottom: 1px solid var(--vscode-widget-border);
+    color: var(--vscode-descriptionForeground);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.form-label {
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
+}
+
+/* Styling the select to look like VS Code */
+.vscode-select {
+    background-color: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    border: 1px solid var(--vscode-input-border);
+    padding: 4px;
+    border-radius: 2px;
+    font-size: 12px;
+    outline: none;
+}
+
+.vscode-select:focus {
+    border-color: var(--vscode-button-hoverBackground);
+}
+
+/* Input with button layout */
+.input-with-button {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.input-with-button vscode-text-field {
+    flex-grow: 1;
+}
+
+
+/* Progress Bar */
+.progress-container {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 10px 0;
+}
+
+.progress-bar-container {
+    width: 100%;
+    height: 4px;
+    background-color: color-mix(in srgb, var(--vscode-descriptionForeground) 25%, transparent);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background-color: var(--vscode-button-background);
+    transition: width 0.2s ease-in-out;
+}
+
+#progress-text {
+    font-size: 10px;
+    text-align: right;
+    color: var(--vscode-descriptionForeground);
+}
+
+/* Status Area */
+.alert {
+    padding: 8px 12px;
+    font-size: 12px;
+    border-radius: 2px;
+}
+
+.alert-info {
+    background-color: var(--vscode-inputValidation-infoBackground);
+    color: var(--vscode-editor-foreground);
+    border: 1px solid var(--vscode-inputValidation-infoBorder);
+}
+
+.alert-success {
+    background-color: var(--vscode-testing-iconPassed, #388a34);
+    color: var(--vscode-button-foreground);
+}
+
+.alert-error {
+    background-color: var(--vscode-inputValidation-errorBackground);
+    color: var(--vscode-editor-foreground);
+    border: 1px solid var(--vscode-inputValidation-errorBorder);
+}
+
+.vscode-button,
+.vscode-button-secondary {
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    border: 1px solid var(--vscode-button-border, transparent);
+    border-radius: 2px;
+    cursor: pointer;
+}
+
+.vscode-button {
+    background-color: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+}
+
+.vscode-button:hover:not(:disabled) {
+    background-color: var(--vscode-button-hoverBackground);
+}
+
+.vscode-button-secondary {
+    background-color: var(--vscode-button-secondaryBackground);
+    color: var(--vscode-button-secondaryForeground);
+}
+
+.vscode-button-secondary:hover:not(:disabled) {
+    background-color: var(--vscode-button-secondaryHoverBackground);
+}
+
+.vscode-button:disabled,
+.vscode-button-secondary:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
