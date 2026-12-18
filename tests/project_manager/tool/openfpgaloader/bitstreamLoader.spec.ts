@@ -365,9 +365,19 @@ describe('bitstreamLoader', () => {
 		]);
 	});
 
+	it('buildLoadArgs should only include the board and the bitstream by default', () => {
+		expect(buildLoadArgs('board1', '/path/to/file.bit')).toEqual(['-b', 'board1', '/path/to/file.bit']);
+	});
+
 	it('extractProgressPercent should parse progress lines', () => {
 		expect(extractProgressPercent('[==========] 45%')).toBe(45);
+		expect(extractProgressPercent('some random text [10%]')).toBe(10);
 		expect(extractProgressPercent('random output')).toBeUndefined();
+	});
+
+	it('extractProgressPercent should ignore out of range values', () => {
+		expect(extractProgressPercent('[150%]')).toBeUndefined();
+		expect(extractProgressPercent('[-10%]')).toBeUndefined();
 	});
 
 	it('extractProgressPercent should parse the decimal format printed by openFPGALoader', () => {
@@ -426,6 +436,23 @@ describe('bitstreamLoader', () => {
 
 		proc.stdout.emit('data', Buffer.from('[====================] 100%\n'));
 		proc.emit('close', 0);
+	});
+
+	it('loadBitstreamStream should fail with the tool output when it exits with an error', () => {
+		const proc = new MockChildProcess();
+		childProcess.spawn.mockReturnValue(proc);
+
+		const callback = jest.fn();
+
+		loadBitstreamStream(config, boardId, bitstreamPath, {}, () => undefined, callback);
+
+		proc.stderr.emit('data', Buffer.from('Error occurred\n'));
+		proc.emit('close', 1);
+
+		expect(callback).toHaveBeenCalledWith({
+			successful: false,
+			msg: 'Error occurred'
+		});
 	});
 
 	it('loadBitstreamStream should fail fast on invalid inputs', (done) => {
