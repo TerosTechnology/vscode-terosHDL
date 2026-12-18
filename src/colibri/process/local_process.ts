@@ -34,10 +34,13 @@ export class Local_process {
             };
 
             exec(command, options, (error: ExecException | null, stdout: string, stderr: string) => {
+                // exec() also kills the child when maxBuffer is exceeded, so
+                // `killed` alone does not mean that the timeout was reached.
                 const timedOut = timeoutMs > 0 &&
                     error !== null &&
                     error !== undefined &&
-                    error.killed;
+                    error.killed === true &&
+                    (error.code as unknown) !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
 
                 if (timedOut) {
                     resolve({
