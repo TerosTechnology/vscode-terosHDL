@@ -3,12 +3,6 @@ import { e_tools_openfpgaloader } from '../../../config/config_declaration';
 
 export type t_openfpgaloader_config = e_tools_openfpgaloader;
 
-export function quoteArgs(args: string[]): string {
-    return args
-        .map((arg) => `'${String(arg).replace(/'/g, `'\\''`)}'`)
-        .join(' ');
-}
-
 export function parseDetectOutput(stdout: string): t_board_list[] {
     const boardsByFamily = new Map<string, Set<string>>();
     const lines = stdout.split(/\r?\n/);
@@ -108,7 +102,7 @@ export function parseDetectionError(stderr: string): string {
         lower.includes('no driver')
     ) {
         return 'The required USB/JTAG backend or driver is missing. ' +
-        'Install the libusb/libftdi dependencies and check the OpenFPGALoader configuration.';
+            'Install the libusb/libftdi dependencies and check the OpenFPGALoader configuration.';
     }
 
     if (lower.includes('not found')) {
@@ -120,4 +114,4 @@ export function parseDetectionError(stderr: string): string {
     }
 
     return message;
-};
+}

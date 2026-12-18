@@ -40,20 +40,24 @@ function mapLoadErrorMessage(rawOutput: string): string {
     return output;
 }
 
+/**
+ * Extracts the percentage from an openFPGALoader progress line. The tool prints
+ * things like "Load SRAM: [=====      ] 45.00%" (two decimals).
+ */
 export function extractProgressPercent(line: string): number | undefined {
-    const progressMatch = line.match(/(?<![-\d])(\d+)%/);
+    const matches = Array.from(line.matchAll(/(?<![-\d.])(\d+(?:\.\d+)?)\s*%/g));
 
-    if (!progressMatch) {
+    if (matches.length === 0) {
         return undefined;
     }
 
-    const percent = Number.parseInt(progressMatch[1], 10);
+    const percent = Number.parseFloat(matches[matches.length - 1][1]);
 
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
         return undefined;
     }
 
-    return percent;
+    return Math.round(percent);
 }
 
 export function buildLoadArgs(
@@ -228,8 +232,8 @@ export function loadBitstreamStream(
             });
         }, 0);
 
-    return undefined;
-}
+        return undefined;
+    }
 
     let stdout = '';
     let stderr = '';
@@ -278,7 +282,7 @@ export function loadBitstreamStream(
 
         buffer += text;
 
-        const lines = buffer.split(/\r?\n/);
+        const lines = buffer.split(/\r\n|\r|\n/);
 
         buffer = lines.pop() ?? '';
 
