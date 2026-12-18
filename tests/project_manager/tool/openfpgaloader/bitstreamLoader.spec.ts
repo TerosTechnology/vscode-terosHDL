@@ -370,6 +370,36 @@ describe('bitstreamLoader', () => {
 		expect(extractProgressPercent('random output')).toBeUndefined();
 	});
 
+	it('extractProgressPercent should parse the decimal format printed by openFPGALoader', () => {
+		expect(extractProgressPercent('Load SRAM: [=====                ] 45.00%')).toBe(45);
+		expect(extractProgressPercent('Load SRAM: [=====================] 100.00%')).toBe(100);
+		expect(extractProgressPercent('Writing: [=>     ] 2.57%')).toBe(3);
+	});
+
+	it('loadBitstreamStream should report progress redrawn with carriage returns', () => {
+		const proc = new MockChildProcess();
+		childProcess.spawn.mockReturnValue(proc);
+
+		const progress: number[] = [];
+
+		loadBitstreamStream(
+			config,
+			boardId,
+			bitstreamPath,
+			{},
+			() => undefined,
+			jest.fn(),
+			(percent) => progress.push(percent)
+		);
+
+		proc.stdout.emit('data', Buffer.from('\rLoad SRAM: [==        ] 20.00%'));
+		proc.stdout.emit('data', Buffer.from('\rLoad SRAM: [=====     ] 50.00%'));
+		proc.stdout.emit('data', Buffer.from('\rLoad SRAM: [==========] 100.00%\nDone\n'));
+
+		expect(progress).toEqual([20, 50, 100]);
+		proc.emit('close', 0);
+	});
+
 	it('loadBitstreamStream should stream output and report progress', (done) => {
 		const proc = new MockChildProcess();
 		childProcess.spawn.mockReturnValue(proc);
