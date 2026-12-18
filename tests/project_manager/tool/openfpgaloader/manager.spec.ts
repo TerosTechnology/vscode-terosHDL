@@ -11,6 +11,16 @@ import { OpenFPGALoaderManager } from '../../../../src/teroshdl/features/openfpg
 jest.mock('vscode', () => {
     const commandHandlers = new Map<string, (...args: unknown[]) => unknown>();
     const progressReport = jest.fn();
+    const cancellationToken = {
+        listeners: [] as (() => void)[],
+        onCancellationRequested: jest.fn((listener: () => void) => {
+            cancellationToken.listeners.push(listener);
+            return { dispose: jest.fn() };
+        }),
+        cancel() {
+            cancellationToken.listeners.forEach(listener => listener());
+        }
+    };
 
     return {
         commands: {
@@ -29,12 +39,15 @@ jest.mock('vscode', () => {
             showWarningMessage: jest.fn(),
             showInformationMessage: jest.fn(),
             withProgress: jest.fn(
-                (_options: unknown, task: (progress: { report: jest.Mock }) => Promise<unknown>) =>
-                    task({ report: progressReport })
+                (
+                    _options: unknown,
+                    task: (progress: { report: jest.Mock }, token: unknown) => Promise<unknown>
+                ) => task({ report: progressReport }, cancellationToken)
             )
         },
         commandHandlers,
-        progressReport
+        progressReport,
+        cancellationToken
     };
 }, { virtual: true });
 
@@ -75,6 +88,10 @@ type VscodeMock = {
     };
     commandHandlers: Map<string, (...args: unknown[]) => unknown>;
     progressReport: jest.Mock;
+    cancellationToken: {
+        listeners: (() => void)[];
+        cancel(): void;
+    };
 };
 
 const vscodeMock = jest.requireMock('vscode') as VscodeMock;
@@ -82,7 +99,7 @@ const vscodeMock = jest.requireMock('vscode') as VscodeMock;
 const mockedDetectDevices = detectDevices as jest.MockedFunction<typeof detectDevices>;
 const mockedListBoards = listBoards as jest.MockedFunction<typeof listBoards>;
 const mockedLoadBitstreamStream = loadBitstreamStream as jest.MockedFunction<typeof loadBitstreamStream>;
-const mockChildProcess = {} as NonNullable<ReturnType<typeof loadBitstreamStream>>;
+const mockChildProcess = { kill: jest.fn() } as unknown as NonNullable<ReturnType<typeof loadBitstreamStream>>;
 
 const COMMAND_DETECT = 'teroshdl.devices.detect';
 const COMMAND_LOAD = 'teroshdl.devices.load_bitstream';
@@ -163,6 +180,7 @@ describe('OpenFPGALoaderManager', () => {
         jest.clearAllMocks();
 
         vscodeMock.commandHandlers.clear();
+        vscodeMock.cancellationToken.listeners.length = 0;
         globalStateValues.clear();
         context.subscriptions.length = 0;
 
@@ -301,19 +319,27 @@ describe('OpenFPGALoaderManager', () => {
     });
 
     describe('bitstream loading', () => {
-        it('stops before board selection when no device has been detected', async () => {
+        it('lets the user choose a board when no device has been detected', async () => {
             createManager();
+
+            mockedListBoards.mockResolvedValueOnce({
+                board_list: [selectedBoard],
+                successful: true,
+                msg: ''
+            });
+            vscodeMock.window.showQuickPick.mockResolvedValueOnce(undefined);
 
             await executeCommand(COMMAND_LOAD);
 
-            expect(vscodeMock.window.showWarningMessage).toHaveBeenCalledWith(
-                'OpenFPGALoader: first detect a device before loading a bitstream.'
+            expect(vscodeMock.window.showWarningMessage).not.toHaveBeenCalled();
+            expect(vscodeMock.window.showQuickPick).toHaveBeenCalledWith(
+                [expect.objectContaining({ label: selectedBoard.name, detail: undefined })],
+                expect.anything()
             );
-            expect(mockedListBoards).not.toHaveBeenCalled();
             expect(mockedLoadBitstreamStream).not.toHaveBeenCalled();
         });
 
-        it('does not load a bitstream when the selected device belongs to another project', async () => {
+        it('ignores a detected device that belongs to another project', async () => {
             createManager();
 
             globalStateValues.set(SELECTED_DEVICE_KEY, {
@@ -321,16 +347,19 @@ describe('OpenFPGALoaderManager', () => {
                 projectPath: '/workspace/another-project'
             });
 
+            mockedListBoards.mockResolvedValueOnce({
+                board_list: [selectedBoard],
+                successful: true,
+                msg: ''
+            });
+            vscodeMock.window.showQuickPick.mockResolvedValueOnce(undefined);
+
             await executeCommand(COMMAND_LOAD);
 
-            expect(vscodeMock.window.showWarningMessage).toHaveBeenCalledWith(
-                'OpenFPGALoader: the selected device belongs to another project. Detect a device again before loading a bitstream.'
+            expect(vscodeMock.window.showQuickPick).toHaveBeenCalledWith(
+                [expect.objectContaining({ detail: undefined })],
+                expect.anything()
             );
-
-            expect(mockedListBoards).not.toHaveBeenCalled();
-            expect(vscodeMock.window.showQuickPick).not.toHaveBeenCalled();
-            expect(vscodeMock.window.showOpenDialog).not.toHaveBeenCalled();
-            expect(mockedLoadBitstreamStream).not.toHaveBeenCalled();
         });
 
         it('shows an error when listing supported boards fails', async () => {
@@ -369,7 +398,7 @@ describe('OpenFPGALoaderManager', () => {
 
             await executeCommand(COMMAND_LOAD);
 
-            expect(vscodeMock.window.showWarningMessage).toHaveBeenCalledWith(
+            expect(vscodeMock.window.showErrorMessage).toHaveBeenCalledWith(
                 'OpenFPGALoader: no supported boards were found.'
             );
             expect(vscodeMock.window.showQuickPick).not.toHaveBeenCalled();
@@ -419,7 +448,7 @@ describe('OpenFPGALoaderManager', () => {
                 expect.objectContaining({
                     location: vscode.ProgressLocation.Notification,
                     title: 'Loading bitstream to arty',
-                    cancellable: false
+                    cancellable: true
                 }),
                 expect.any(Function)
             );
@@ -432,7 +461,7 @@ describe('OpenFPGALoaderManager', () => {
                 '/workspace/project/design.bit',
                 {
                     cable: 'digilent',
-                    verify: true,
+                    verify: false,
                     reset: false
                 },
                 expect.any(Function),
@@ -629,7 +658,7 @@ describe('OpenFPGALoaderManager', () => {
                 '/workspace/project/design.bit',
                 {
                     cable: 'digilent',
-                    verify: true,
+                    verify: false,
                     reset: false
                 },
                 expect.any(Function),
@@ -643,6 +672,104 @@ describe('OpenFPGALoaderManager', () => {
             expect(vscodeMock.window.showInformationMessage).not.toHaveBeenCalledWith(
                 'OpenFPGALoader: bitstream loaded to arty'
             );
+        });
+    });
+
+    describe('load request', () => {
+        let manager: OpenFPGALoaderManager;
+
+        beforeEach(() => {
+            manager = createManager();
+            mockedListBoards.mockResolvedValue({
+                board_list: [selectedBoard],
+                successful: true,
+                msg: ''
+            });
+        });
+
+        it('loads without asking anything when the request is complete', async () => {
+            const onProgress = jest.fn();
+
+            const result = await manager.loadBitstream({
+                device: { family: 'Xilinx', model: 'xc7a35t' },
+                boardName: 'arty',
+                filePath: '/workspace/project/design.bit',
+                options: { frequency: 6000000, verbose: true, verify: true },
+                onProgress
+            });
+
+            expect(result).toEqual({ successful: true, msg: 'Programming completed successfully.' });
+            expect(vscodeMock.window.showQuickPick).not.toHaveBeenCalled();
+            expect(vscodeMock.window.showOpenDialog).not.toHaveBeenCalled();
+            expect(mockedLoadBitstreamStream).toHaveBeenCalledWith(
+                config,
+                'arty',
+                '/workspace/project/design.bit',
+                {
+                    cable: 'digilent',
+                    verify: true,
+                    reset: false,
+                    freq: 6000000,
+                    verbose: true
+                },
+                expect.any(Function),
+                expect.any(Function),
+                expect.any(Function)
+            );
+            expect(onProgress).toHaveBeenCalledWith(100);
+        });
+
+        it('returns a failed result when the board is unknown', async () => {
+            const result = await manager.loadBitstream({
+                boardName: 'not-a-board',
+                filePath: '/workspace/project/design.bit'
+            });
+
+            expect(result).toEqual({ successful: false, msg: 'unknown board "not-a-board".' });
+            expect(mockedLoadBitstreamStream).not.toHaveBeenCalled();
+            expect(vscodeMock.window.showErrorMessage).toHaveBeenCalledWith(
+                'OpenFPGALoader: unknown board "not-a-board".'
+            );
+        });
+
+        it('returns a failed result when openFPGALoader fails', async () => {
+            mockedLoadBitstreamStream.mockImplementationOnce(
+                (_config, _boardId, _bitstreamPath, _options, _onOutput, callback) => {
+                    callback({ successful: false, msg: 'JTAG init failed' });
+                    return mockChildProcess;
+                }
+            );
+
+            const result = await manager.loadBitstream({
+                boardName: 'arty',
+                filePath: '/workspace/project/design.bit'
+            });
+
+            expect(result).toEqual({ successful: false, msg: 'JTAG init failed' });
+        });
+
+        it('accepts other bitstream formats supported by openFPGALoader', async () => {
+            const result = await manager.loadBitstream({
+                boardName: 'arty',
+                filePath: '/workspace/project/design.fs'
+            });
+
+            expect(result?.successful).toBe(true);
+        });
+
+        it('kills openFPGALoader when the user cancels the load', async () => {
+            mockedLoadBitstreamStream.mockImplementationOnce(() => {
+                setTimeout(() => vscodeMock.cancellationToken.cancel(), 0);
+                return mockChildProcess;
+            });
+
+            const result = await manager.loadBitstream({
+                boardName: 'arty',
+                filePath: '/workspace/project/design.bit'
+            });
+
+            expect(mockChildProcess.kill).toHaveBeenCalled();
+            expect(result).toEqual({ successful: false, msg: 'bitstream load cancelled.' });
         });
     });
 
