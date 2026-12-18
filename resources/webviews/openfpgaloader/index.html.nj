@@ -3,32 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src {{cspSource}}; style-src 'unsafe-inline' {{cspSource}}; script-src 'unsafe-inline' {{cspSource}};">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src {{ cspSource }}; style-src {{ cspSource }} 'unsafe-inline'; script-src 'nonce-{{ nonce }}';">
     <title>OpenFPGALoader</title>
     <link rel="stylesheet" href="{{ root }}/style.css">
-    <script type="module" src="{{ root }}/wb/webviewOpenFPGALoader.js"></script>
 </head>
-<body class="vscode-theme">
+<body>
     <div class="container">
         <div class="card">
             <div class="card-header">
                 <span>Device Selection</span>
-                <button id="btn-refresh" class="vscode-button-icon">🔄</button>
+                <button id="btn-refresh" class="vscode-button-secondary" title="Detect devices and reload the board list">Refresh</button>
             </div>
             <div class="card-body">
                 <div class="form-group">
                     <button id="btn-detect" class="vscode-button">Detect Devices</button>
                 </div>
                 <div class="form-group">
-                    <label for="select-device" class="form-label">Device</label>
+                    <label for="select-device" class="form-label">Detected device (optional)</label>
                     <select id="select-device" class="vscode-select">
-                        <option value="" disabled selected>Select a device</option>
+                        <option value="">Any device</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label for="select-board" class="form-label">Board</label>
                     <select id="select-board" class="vscode-select">
-                        <option value="" disabled selected>Select a board</option>
+                        <option value="">Select a board</option>
                     </select>
                 </div>
             </div>
@@ -44,7 +43,10 @@
                     <vscode-text-field id="frequency-input" placeholder="e.g. 10000000"></vscode-text-field>
                 </div>
                 <div class="form-group">
-                    <vscode-checkbox id="verbose-checkbox">Verbose Output</vscode-checkbox>
+                    <vscode-checkbox id="verify-checkbox">Verify write (SPI flash only)</vscode-checkbox>
+                </div>
+                <div class="form-group">
+                    <vscode-checkbox id="verbose-checkbox">Verbose output</vscode-checkbox>
                 </div>
             </div>
         </div>
@@ -58,10 +60,10 @@
                     <label for="bitstream-file" class="form-label">Bitstream File</label>
                     <div class="input-with-button">
                         <vscode-text-field id="bitstream-file" placeholder="e.g. design.bit"></vscode-text-field>
-                        <button id="btn-select-file" class="vscode-button">📁</button>
+                        <button id="btn-select-file" class="vscode-button-secondary">Browse...</button>
                     </div>
                 </div>
-                
+
                 <div class="progress-container">
                     <div class="progress-bar-container">
                         <div id="progress-bar" class="progress-bar"></div>
@@ -77,6 +79,6 @@
 
         <div id="status-area" class="alert alert-info">Ready</div>
     </div>
-    <script type="module" src="{{ root }}/script.js"></script>
+    <script type="module" nonce="{{ nonce }}" src="{{ root }}/wb/webviewOpenFPGALoader.js"></script>
 </body>
 </html>
