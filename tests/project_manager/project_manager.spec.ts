@@ -255,7 +255,8 @@ describe('project_manager', () => {
         let restored: Project_manager | undefined;
         try {
             restored = await Project_manager.fromJson(
-                project_manager.get_edam_json(), '/project/config.json', new ProjectEmitter(), buildDirectory
+                project_manager.get_edam_json(undefined, true), '/project/config.json',
+                new ProjectEmitter(), buildDirectory
             );
             const fileManager = restored.get_project_definition().file_manager;
 
@@ -376,7 +377,8 @@ describe('project_manager', () => {
         let restored: Project_manager | undefined;
         try {
             restored = await Project_manager.fromJson(
-                project_manager.get_edam_json(), '/project/config.json', new ProjectEmitter(), buildDirectory
+                project_manager.get_edam_json(undefined, true), '/project/config.json',
+                new ProjectEmitter(), buildDirectory
             );
             expect(restored.get_file()).toEqual([file]);
         } finally {
@@ -450,6 +452,26 @@ describe('project_manager', () => {
             ], 'work', 0)).successful).toBe(true);
             const expected = project_manager.get_file().map(file => [file.name, file.logical_name]);
 
+            const externalEdam = project_manager.get_edam_json();
+            expect(externalEdam).not.toHaveProperty('teroshdl_state');
+            expect(externalEdam.files.every(file => !('origins' in file) && !('watcher_paths' in file))).toBe(true);
+            expect(project_manager.get_edam_json(undefined, false)).not.toHaveProperty('teroshdl_state');
+            expect(project_manager.get_edam_json(configPath, true)).not.toHaveProperty('teroshdl_state');
+            expect(project_manager.get_edam_json(undefined, true)).toEqual(expect.objectContaining({
+                teroshdl_state: expect.objectContaining({
+                    library_overrides: expect.arrayContaining([
+                        expect.objectContaining({ name: firstSource, original_library: 'work', target_library: 'custom' }),
+                    ]),
+                    visual_order: expect.arrayContaining([JSON.stringify([sharedSource, 'work'])]),
+                    file_origins: expect.arrayContaining([
+                        expect.objectContaining({
+                            name: sharedSource, logical_name: 'work',
+                            origins: [e_file_origin.WATCHER], watcher_paths: [firstWatcher, secondWatcher],
+                        }),
+                    ]),
+                }),
+            }));
+
             const emitter = new ProjectEmitter();
             const manager = new Multi_project_manager(emitter, configPath);
             manager.add_project(project_manager);
@@ -463,8 +485,8 @@ describe('project_manager', () => {
                 origins: [e_file_origin.WATCHER],
                 watcher_paths: [firstWatcher, secondWatcher],
             }));
-            const externalEdam = get_edam_json(restored.get_project_definition(), undefined);
-            expect(externalEdam.files.every(file => !('origins' in file) && !('watcher_paths' in file))).toBe(true);
+            const restoredExternalEdam = get_edam_json(restored.get_project_definition(), undefined);
+            expect(restoredExternalEdam.files.every(file => !('origins' in file) && !('watcher_paths' in file))).toBe(true);
 
             expect(restored.delete_file_in_watcher(firstWatcher).successful).toBe(true);
             await restored.refresh_watchers();
@@ -520,7 +542,7 @@ describe('project_manager', () => {
             ], '', 0)).successful).toBe(true);
 
             const loadedFromYaml = await Project_manager.fromJson(
-                project.get_edam_json(), yamlPath, emitter, directory
+                project.get_edam_json(undefined, true), yamlPath, emitter, directory
             );
             projectsToClose.push(loadedFromYaml);
             const projectList = new Multi_project_manager(emitter, projectListPath);
@@ -571,7 +593,7 @@ describe('project_manager', () => {
             await project.refresh_watchers();
 
             const loadedFromYaml = await Project_manager.fromJson(
-                project.get_edam_json(), yamlPath, emitter, directory
+                project.get_edam_json(undefined, true), yamlPath, emitter, directory
             );
             projectsToClose.push(loadedFromYaml);
             const projectList = new Multi_project_manager(emitter, projectListPath);
@@ -625,7 +647,7 @@ describe('project_manager', () => {
             );
             await project_manager.refresh_watchers();
             expect(project_manager.get_file().map(file => file.name)).toEqual([source, validSource]);
-            const saved = project_manager.get_edam_json();
+            const saved = project_manager.get_edam_json(undefined, true);
             fs.renameSync(csvPath, `${csvPath}.missing`);
             fs.writeFileSync(validCsvPath, 'work,changed-source.vhd\n');
             await project_manager.refresh_watchers();
@@ -780,7 +802,7 @@ describe('project_manager', () => {
             fs.writeFileSync(csvPath, 'work,source.vhd\n');
             project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project_manager.refresh_watchers();
-            const legacy = JSON.parse(JSON.stringify(project_manager.get_edam_json()));
+            const legacy = JSON.parse(JSON.stringify(project_manager.get_edam_json(undefined, true)));
             delete legacy.teroshdl_state.file_origins;
             restored = await Project_manager.fromJson(legacy, paht_lib.join(directory, 'project.json'),
                 new ProjectEmitter(), directory);
@@ -805,7 +827,7 @@ describe('project_manager', () => {
             fs.writeFileSync(csvPath, 'work,source.vhd\n');
             project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project_manager.refresh_watchers();
-            const legacy = JSON.parse(JSON.stringify(project_manager.get_edam_json()));
+            const legacy = JSON.parse(JSON.stringify(project_manager.get_edam_json(undefined, true)));
             delete legacy.teroshdl_state.file_origins;
             fs.writeFileSync(csvPath, '');
 
@@ -836,7 +858,7 @@ describe('project_manager', () => {
             project_manager.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project_manager.refresh_watchers();
             project_manager.delete_file_in_watcher(csvPath);
-            const saved = project_manager.get_edam_json();
+            const saved = project_manager.get_edam_json(undefined, true);
             restored = await Project_manager.fromJson(saved, paht_lib.join(directory, 'project.json'),
                 new ProjectEmitter(), directory);
             expect(restored.get_file()).toHaveLength(0);
@@ -862,7 +884,7 @@ describe('project_manager', () => {
             fs.writeFileSync(csvPath, 'work,source.vhd\n');
             project.add_file_to_watcher({ path: csvPath, watcher_type: e_watcher_type.CSV }, false);
             await project.refresh_watchers();
-            const saved = project.get_edam_json();
+            const saved = project.get_edam_json(undefined, true);
             fs.writeFileSync(csvPath, '');
             restored = await SandpiperProjectManager.fromJson(saved,
                 paht_lib.join(storageDirectory, 'project.json'), new ProjectEmitter());
