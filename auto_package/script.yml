@@ -5,7 +5,7 @@
   command: "shx rm -rf out"
 
 - name: "vscode:prepublish"
-  command: "npm run generate-examples & npm run compile"
+  command: "npm run generate-examples && npm run compile"
 
 - name: "compile"
   command: "npm run-script copy-files && npm run-script build-webviews && npm run-script build-webviews-configuration && tsc -p ./"
@@ -14,7 +14,13 @@
   command: "eslint src"
 
 - name: "watch"
-  command: npm run-script copy-files && tsc --watch --p ./tsconfig.json && nodemon --ignore 'resources/webviews/reporters/**/wb/' --watch resources/webviews/reporters -e js,ts,tsx,html --exec \"npm run-script build-webviews\"
+  command: npm run-script copy-files && concurrently --kill-others \"npm run watch:typescript\" \"npm run watch:webviews\"
+
+- name: "watch:typescript"
+  command: "tsc --watch --p ./tsconfig.json"
+
+- name: "watch:webviews"
+  command: nodemon --ignore \"**/wb/**\" --watch resources/webviews/reporters -e js,ts,tsx,html --exec \"npm run-script build-webviews\"
 
 - name: "generate-examples"
   command: "cd ./resources/project_manager; ./copy_examples.sh"
@@ -23,13 +29,13 @@
   command: "mkdir ./node_modules/teroshdl2/node_modules/onml/lib; cp ./node_modules/teroshdl2/node_modules/onml/*.js ./node_modules/teroshdl2/node_modules/onml/lib"
 
 - name: "package"
-  command: "npm run pre-package & vsce package --allow-star-activation"
+  command: "npm run pre-package && vsce package --allow-star-activation"
 
 - name: "package-prerelease"
-  command: "npm run pre-package & vsce package --pre-release -o ./pre-release.vsix --allow-star-activation"
+  command: "npm run pre-package && vsce package --pre-release -o ./pre-release.vsix --allow-star-activation"
 
 - name: "auto-package"
-  command: "cd auto_package & ./gen.sh"
+  command: "cd auto_package && ./gen.sh"
 
 - name : "build-webviews"
   command: "cross-env NODE_ENV=production node resources/webviews/reporters/esbuild.js"
