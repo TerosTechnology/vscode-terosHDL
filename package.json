@@ -941,9 +941,9 @@
         "package": "npm run pre-package && vsce package --allow-star-activation",
         "package-prerelease": "npm run pre-package && vsce package --pre-release -o ./pre-release.vsix --allow-star-activation",
         "auto-package": "cd auto_package && ./gen.sh",
-        "build-webviews": "NODE_ENV=production node resources/webviews/reporters/esbuild.js", 
-        "build-webviews-configuration": "NODE_ENV=production node resources/webviews/fileConfiguration/esbuild.js", 
-        "compile-esbuild": "NODE_ENV=production node ./esbuild.js", 
+        "build-webviews": "cross-env NODE_ENV=production node resources/webviews/reporters/esbuild.js",
+        "build-webviews-configuration": "cross-env NODE_ENV=production node resources/webviews/fileConfiguration/esbuild.js",
+        "compile-esbuild": "cross-env NODE_ENV=production node ./esbuild.js",
         "copy-files": "python3 copy_files.py ", 
         "test": "node --trace-warnings --experimental-vm-modules ./node_modules/.bin/jest --forceExit --runInBand --config ./jest.config.json"
     },
@@ -1021,7 +1021,8 @@
         "eslint": "^9.11.1",
         "eslint-config-prettier": "^9.0.0",
         "eslint-plugin-prettier": "^4.0.0",
-        "concurrently": "^9.2.1"
+        "concurrently": "^9.2.1",
+        "cross-env": "^10.1.0"
     }
 
 }
