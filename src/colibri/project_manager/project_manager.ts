@@ -800,30 +800,34 @@ export class Project_manager extends ConfigManager {
         return return_value;
     }
 
-    public get_edam_json(reference_path?: string) {
+    /** Include internal state only when serializing a project without a reference path. */
+    public get_edam_json(reference_path?: string, include_state = false) {
         const json = utils.get_edam_json(
             this.get_project_definition(),
             undefined,
             reference_path
         );
 
-        if (reference_path === undefined) {
+        if (include_state && reference_path === undefined) {
             const base_path = this.reference_path === ""
                 ? dirname(this.projectDiskPath)
                 : dirname(this.reference_path);
             const absolute_path = (name: string) => name === "" ? "" : resolve(base_path, name);
-            (json as any).teroshdl_state = {
-                library_overrides: this.files.get_library_overrides(),
-                visual_order: this.files.get_visual_order().map(key => {
-                    const [name, logical_name] = JSON.parse(key) as [string, string];
-                    return JSON.stringify([absolute_path(name), logical_name]);
-                }),
-                file_origins: this.files.get().filter(file => file.origins !== undefined).map(file => ({
-                    name: absolute_path(file.name),
-                    logical_name: file.logical_name,
-                    origins: file.origins,
-                    watcher_paths: (file.watcher_paths ?? []).map(absolute_path)
-                }))
+            return {
+                ...json,
+                teroshdl_state: {
+                    library_overrides: this.files.get_library_overrides(),
+                    visual_order: this.files.get_visual_order().map(key => {
+                        const [name, logical_name] = JSON.parse(key) as [string, string];
+                        return JSON.stringify([absolute_path(name), logical_name]);
+                    }),
+                    file_origins: this.files.get().filter(file => file.origins !== undefined).map(file => ({
+                        name: absolute_path(file.name),
+                        logical_name: file.logical_name,
+                        origins: file.origins,
+                        watcher_paths: (file.watcher_paths ?? []).map(absolute_path)
+                    }))
+                }
             };
         }
         return json;
