@@ -945,7 +945,8 @@
         "build-webviews-configuration": "cross-env NODE_ENV=production node resources/webviews/fileConfiguration/esbuild.js",
         "compile-esbuild": "cross-env NODE_ENV=production node ./esbuild.js",
         "copy-files": "python3 copy_files.py ", 
-        "test": "node --trace-warnings --experimental-vm-modules ./node_modules/.bin/jest --forceExit --runInBand --config ./jest.config.json"
+        "test": "node --trace-warnings --experimental-vm-modules ./node_modules/.bin/jest --forceExit --runInBand --config ./jest.config.json",
+        "test:ui": "npm run compile && cross-env TEROSHDL_UI_TEST_EXAMPLE_DESTINATION=1 extest setup-and-run './tests/ui/test-*.ts' --code_version max --extensions_dir .vscode-test/extensions"
     },
     "dependencies": {
         "@octokit/rest": "16.36.0",
@@ -998,7 +999,6 @@
     "devDependencies": {
         "@types/node": "^17.0.31",
         "@types/vscode": "^1.45.0",
-        "js-yaml": "^3.13.1",
         "shx": "^0.3.3",
         "esbuild": "^0.16.17",
         "nodemon": "^3.0.2",
@@ -1014,6 +1014,7 @@
         "@types/cli-color": "^2.0.2",
         "@types/jest": "^29.4.3",
         "@types/js-yaml": "^4.0.5",
+        "@types/mocha": "^10.0.10",
         "@types/temp": "^0.9.4",
         "typescript": "^4.8.2",
         "@typescript-eslint/eslint-plugin": "^8.7.0",
@@ -1022,7 +1023,10 @@
         "eslint-config-prettier": "^9.0.0",
         "eslint-plugin-prettier": "^4.0.0",
         "concurrently": "^9.2.1",
-        "cross-env": "^10.1.0"
+        "cross-env": "^10.1.0",
+        "mocha": "^11.7.6",
+        "ts-node": "^10.9.2",
+        "vscode-extension-tester": "^8.23.0"
     }
 
 }
