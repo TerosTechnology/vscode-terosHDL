@@ -930,15 +930,17 @@
     "scripts": {
         "build-package": "cd auto_package && ./gen.sh", 
         "clean": "shx rm -rf out", 
-        "vscode:prepublish": "npm run generate-examples & npm run compile", 
-        "compile": "npm run-script copy-files & npm run-script build-webviews & npm run-script build-webviews-configuration & tsc -p ./", 
+        "vscode:prepublish": "npm run generate-examples && npm run compile",
+        "compile": "npm run-script copy-files && npm run-script build-webviews && npm run-script build-webviews-configuration && tsc -p ./",
         "lint": "eslint src", 
-        "watch": "npm run-script copy-files & tsc --watch --p ./tsconfig.json & nodemon --ignore 'resources/webviews/reporters/**/wb/' --watch resources/webviews/reporters -e js,ts,tsx,html --exec \"npm run-script build-webviews\"", 
+        "watch": "npm run-script copy-files && concurrently --kill-others \"npm run watch:typescript\" \"npm run watch:webviews\"",
+        "watch:typescript": "tsc --watch --p ./tsconfig.json",
+        "watch:webviews": "nodemon --ignore \"**/wb/**\" --watch resources/webviews/reporters -e js,ts,tsx,html --exec \"npm run-script build-webviews\"",
         "generate-examples": "cd ./resources/project_manager; ./copy_examples.sh", 
         "pre-package": "mkdir ./node_modules/teroshdl2/node_modules/onml/lib; cp ./node_modules/teroshdl2/node_modules/onml/*.js ./node_modules/teroshdl2/node_modules/onml/lib", 
-        "package": "npm run pre-package & vsce package --allow-star-activation", 
-        "package-prerelease": "npm run pre-package & vsce package --pre-release -o ./pre-release.vsix --allow-star-activation", 
-        "auto-package": "cd auto_package & ./gen.sh", 
+        "package": "npm run pre-package && vsce package --allow-star-activation",
+        "package-prerelease": "npm run pre-package && vsce package --pre-release -o ./pre-release.vsix --allow-star-activation",
+        "auto-package": "cd auto_package && ./gen.sh",
         "build-webviews": "NODE_ENV=production node resources/webviews/reporters/esbuild.js", 
         "build-webviews-configuration": "NODE_ENV=production node resources/webviews/fileConfiguration/esbuild.js", 
         "compile-esbuild": "NODE_ENV=production node ./esbuild.js", 
@@ -1018,7 +1020,8 @@
         "@typescript-eslint/parser": "^8.7.0",
         "eslint": "^9.11.1",
         "eslint-config-prettier": "^9.0.0",
-        "eslint-plugin-prettier": "^4.0.0"
+        "eslint-plugin-prettier": "^4.0.0",
+        "concurrently": "^9.2.1"
     }
 
 }

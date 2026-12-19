@@ -23,6 +23,7 @@
     "eslint": "^9.11.1",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^4.0.0",
+    "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
     "mocha": "^11.7.6",
     "ts-node": "^10.9.2",
