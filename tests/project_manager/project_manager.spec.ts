@@ -706,6 +706,37 @@ describe('project_manager', () => {
         }
     });
 
+    test.each([true, false])('watches the run.py after importing it (successful: %s)', async (successful) => {
+        GlobalConfigManager.newInstance("");
+        const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-vunit-import-'));
+        const vunitPath = paht_lib.join(directory, 'run.py');
+        const source = paht_lib.join(directory, 'tb.vhd');
+        jest.spyOn(vunit_loader, 'get_files_from_vunit').mockImplementation(async (_config, _path, is_manual) => ({
+            successful,
+            msg: '',
+            file_list: successful ? [{
+                name: source, logical_name: 'lib', is_manual,
+                is_include_file: false, include_path: '', file_type: LANGUAGE.VHDL,
+                file_version: file_utils.get_default_version_for_filepath(source),
+                source_type: e_source_type.SIMULATION,
+            }] : [],
+        }));
+        try {
+            fs.writeFileSync(vunitPath, '');
+            await project_manager.add_file_from_vunit(vunitPath, true);
+            expect(project_manager['watchers'].get()).toEqual(
+                successful ? [{ path: vunitPath, watcher_type: e_watcher_type.VUNIT }] : []);
+
+            // The files are not repeated or lost when the run.py changes
+            await project_manager.refresh_watchers();
+            expect(project_manager.get_file().map(file => [file.name, file.is_manual])).toEqual(
+                successful ? [[source, true]] : []);
+        } finally {
+            await project_manager['watchers']['watcher_manager'].close();
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
     test('rejects conflicting watcher metadata without applying any part of the refresh', async () => {
         GlobalConfigManager.newInstance("");
         const directory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teros-watcher-conflict-'));

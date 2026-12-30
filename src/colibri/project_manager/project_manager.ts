@@ -623,12 +623,11 @@ export class Project_manager extends ConfigManager {
 
         this.add_file_from_array(result.file_list);
 
-        // Register the run.py as VUnit watcher to keep it associated with the
-        // project. The VUnit tool uses it to run the tests even when the
-        // toplevel path is a VHDL testbench. The callback is not fired because
-        // the files are already loaded: the watcher callback would run run.py
-        // again, and concurrent VUnit executions in the same folder collide.
-        this.add_file_to_watcher({ path: vunit_path, watcher_type: e_watcher_type.VUNIT }, false);
+        // The VUnit tool runs the tests with this run.py, also when the toplevel is a VHDL testbench.
+        // The files are already loaded, so the watcher does not need to load them now.
+        if (result.successful) {
+            this.add_file_to_watcher({ path: vunit_path, watcher_type: e_watcher_type.VUNIT }, false);
+        }
 
         const action_result: t_action_result = {
             result: result.file_list,

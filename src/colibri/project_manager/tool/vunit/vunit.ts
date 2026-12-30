@@ -35,6 +35,9 @@ import * as t_config from "../../../config/config_declaration";
 import * as fxp from "fast-xml-parser";
 import * as nunjucks from 'nunjucks';
 import { e_tools_general_select_tool } from "../../../config/config_declaration";
+import { Logger } from "../../../logger/logger";
+
+const NO_RUNPY_MESSAGE = "VUnit: the project does not have a run.py. Add it from VUnit or select it as toplevel.";
 
 export class Vunit extends Generic_tool_handler {
 
@@ -56,70 +59,37 @@ export class Vunit extends Generic_tool_handler {
     }
 
     /**
-     * Get the VUnit run.py script(s) of the project.
-     * The toplevel path is used when it is a Python script. Otherwise the
-     * run.py scripts registered as VUnit file watchers are used. This way the
-     * VHDL testbench can be set as toplevel without being executed as Python.
+     * Get the run.py of the project: the toplevel if it is a Python script, or the first VUnit watcher.
+     * The toplevel can be a VHDL testbench, that is not a script.
      * @param prj Project definition
-     * @returns List of run.py paths
+     * @returns run.py path, or undefined if the project does not have one
      */
-    private get_runpy_path_list(prj: t_project_definition): string[] {
-        const runpy_path_list: string[] = [];
-
-        // Toplevel path(s) set as Python script (run.py)
-        prj.toplevel_path_manager.get().forEach(toplevel_path => {
-            if (file_utils.check_file_extension(toplevel_path, ".py", false)
-                && runpy_path_list.includes(toplevel_path) === false) {
-                runpy_path_list.push(toplevel_path);
-            }
-        });
-
-        // VUnit file watchers (run.py)
-        prj.watcher_manager.get().forEach(watcher => {
-            if (watcher.watcher_type === e_watcher_type.VUNIT
-                && runpy_path_list.includes(watcher.path) === false) {
-                runpy_path_list.push(watcher.path);
-            }
-        });
-
-        return runpy_path_list;
-    }
-
-    /**
-     * Get the run.py script to execute. If no run.py is found, the first
-     * toplevel path is returned (legacy behavior).
-     * @param prj Project definition
-     * @returns run.py path
-     */
-    private get_runpy_script(prj: t_project_definition): string {
-        const runpy_path_list = this.get_runpy_path_list(prj);
-        if (runpy_path_list.length > 0) {
-            return runpy_path_list[0];
+    private get_runpy_script(prj: t_project_definition): string | undefined {
+        const toplevel_script = prj.toplevel_path_manager.get().find(
+            toplevel_path => file_utils.check_file_extension(toplevel_path, ".py", false));
+        if (toplevel_script !== undefined) {
+            return toplevel_script;
         }
-        return prj.toplevel_path_manager.get()[0];
+        return prj.watcher_manager.get().find(watcher => watcher.watcher_type === e_watcher_type.VUNIT)?.path;
     }
 
     public async get_test_list(prj: t_project_definition): Promise<t_test_declaration[]> {
 
         const config = prj.config;
-        let runpy_path_list: string[] = this.get_runpy_path_list(prj);
         // Create runpy
         if (config.tools.vunit.runpy_mode === t_config.e_tools_vunit_runpy_mode.creation) {
-            runpy_path_list = [this.create_runpy(prj)];
-        }
-        let test_list: t_test_declaration[] = [];
-
-        for (let i = 0; i < runpy_path_list.length; i++) {
-            const result = await this.get_runpy_test_list(config, runpy_path_list[i]);
-            test_list = test_list.concat(result);
+            const created_script = this.create_runpy(prj);
+            const test_list = await this.get_runpy_test_list(config, created_script);
+            file_utils.remove_file(created_script);
+            return test_list;
         }
 
-        // Remove runpy
-        if (config.tools.vunit.runpy_mode === t_config.e_tools_vunit_runpy_mode.creation) {
-            file_utils.remove_file(runpy_path_list[0]);
+        const python_script = this.get_runpy_script(prj);
+        if (python_script === undefined) {
+            Logger.logger.error(NO_RUNPY_MESSAGE);
+            return [];
         }
-
-        return test_list;
+        return this.get_runpy_test_list(config, python_script);
     }
 
     private async get_runpy_test_list(config: t_config.e_config, runpy_path: string): Promise<t_test_declaration[]> {
@@ -169,6 +139,15 @@ export class Vunit extends Generic_tool_handler {
         working_directory: string, callback: (result: t_test_result[]) => void,
         callback_stream: (stream_c: any) => void) {
         
+        // The created run.py is a temporary file, the results are in the folder of the toplevel
+        const is_creation = prj.config.tools.vunit.runpy_mode === t_config.e_tools_vunit_runpy_mode.creation;
+        const script = is_creation ? prj.toplevel_path_manager.get()[0] : this.get_runpy_script(prj);
+        if (script === undefined) {
+            Logger.logger.error(NO_RUNPY_MESSAGE);
+            callback([]);
+            return undefined;
+        }
+
         this.createWorkingDirectoryIfNotExists(working_directory);
 
         // Save EDAM project in JSON file
@@ -178,24 +157,12 @@ export class Vunit extends Generic_tool_handler {
         const output_path = process_utils.create_temp_file("");
 
         // Run VUnit
-        const exec_i = this.run_command(test_list, prj, output_path,
+        const exec_i = this.run_command(test_list, prj, script, output_path,
             (_result: p_result) => {
 
                 const path_f = path_lib.join(working_directory, 'config_summary.txt');
 
-                let python_script_dir = "";
-                if (prj.config.tools.vunit.runpy_mode === t_config.e_tools_vunit_runpy_mode.creation) {
-                    const toplevel_path_list = prj.toplevel_path_manager.get();
-                    if (toplevel_path_list.length > 0) {
-                        python_script_dir = file_utils.get_directory(toplevel_path_list[0]);
-                    }
-                }
-                else {
-                    const python_script = this.get_runpy_script(prj);
-                    if (python_script !== undefined) {
-                        python_script_dir = file_utils.get_directory(python_script);
-                    }
-                }
+                const python_script_dir = file_utils.get_directory(script);
 
                 const result_xml = this.get_result_from_xml(python_script_dir, output_path, test_list);
                 const final_result: t_test_result[] = [];
@@ -251,7 +218,7 @@ export class Vunit extends Generic_tool_handler {
         return installation_path;
     }
 
-    run_command(test_list: t_test_declaration[], prj: t_project_definition,
+    run_command(test_list: t_test_declaration[], prj: t_project_definition, script: string,
         output_path: string, callback: (result: p_result) => void, callback_stream: (stream_c: any) => void) {
 
         // Config
@@ -276,7 +243,7 @@ export class Vunit extends Generic_tool_handler {
         const simulator_install_path = this.get_simulator_installation_path(prj.config);
         const simulator_config = this.get_simulator_config(simulator_name, simulator_install_path);
 
-        let python_script = this.get_runpy_script(prj);
+        let python_script = script;
         // Create runpy
         if (config.tools.vunit.runpy_mode === t_config.e_tools_vunit_runpy_mode.creation) {
             python_script = this.create_runpy(prj);
