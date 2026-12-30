@@ -22,6 +22,62 @@ import * as Parser from "web-tree-sitter";
 import { getVerilogWasmPath } from "../utils";
 import { parse_code } from "./utils";
 
+/**
+ * Get the values of an expression with conditional operators and the condition of each one:
+ * a ? B : C -> B (a), C (not (a))
+ */
+function get_expression_options(expression: string): { value: string, condition: string }[] {
+    const text = expression.trim();
+    let level = 0;
+    let question = -1;
+    let nested = 0;
+    let in_brackets = text.startsWith('(');
+    for (let i = 0; i < text.length; ++i) {
+        const character = text[i];
+        if ('([{'.includes(character)) {
+            ++level;
+        }
+        else if (')]}'.includes(character)) {
+            --level;
+            if (level === 0 && i < text.length - 1) {
+                in_brackets = false;
+            }
+            else if (level === 0 && in_brackets) {
+                // (a ? B : C)
+                const options = get_expression_options(text.slice(1, -1));
+                return options.length > 1 ? options : [{ value: text, condition: '' }];
+            }
+        }
+        else if (level !== 0) {
+            continue;
+        }
+        else if (character === '?') {
+            nested += question === -1 ? 0 : 1;
+            question = question === -1 ? i : question;
+        }
+        else if (character === ':' && text[i + 1] === ':') {
+            // package::name
+            ++i;
+        }
+        else if (character === ':' && question !== -1 && nested > 0) {
+            --nested;
+        }
+        else if (character === ':' && question !== -1) {
+            const condition = text.slice(0, question).trim();
+            const add_condition = (code: string, new_condition: string) =>
+                get_expression_options(code).map(option => ({
+                    value: option.value,
+                    condition: [new_condition, option.condition].filter(Boolean).join('\n')
+                }));
+            return [
+                ...add_condition(text.slice(question + 1, i), condition),
+                ...add_condition(text.slice(i + 1), `not (${condition})`)
+            ];
+        }
+    }
+    return [{ value: text, condition: '' }];
+}
+
 export class Paser_fsm_verilog extends Parser_fsm_base {
     private parser: any;
     private loaded_wasm = false;
@@ -77,8 +133,11 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
             if (states !== undefined) {
                 for (let j = 0; j < states.length; ++j) {
                     if (this.check_stm(states[j]) === true) {
-                        stm.push(states[j]);
                         const svg_tmp = this.json_to_svg(states[j]);
+                        if (svg_tmp === undefined) {
+                            continue;
+                        }
+                        stm.push(states[j]);
                         const stm_tmp = {
                             'image': svg_tmp,
                             'description': states[j].description
@@ -215,7 +274,7 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
             const rigth = this.get_rigth_simple_waveform_assignment(signals[i]);
             if (rigth !== undefined) {
                 const left = this.get_left_simple_waveform_assignment(signals[i]);
-                if (state_names.includes(rigth) === true) {
+                if (get_expression_options(rigth).some(option => state_names.includes(option.value))) {
                     candidates.push(left);
                 }
             }
@@ -253,15 +312,23 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
     //////////////////////////////////////////////////////////////////////////////
 
     get_states(p: any, state_variable_name: any) {
+        // The state doesn't change with: next = state;
+        const current_state = [state_variable_name, this.get_state_variable_name(p)];
         const case_items = this.get_item_multiple_from_childs(p, 'case_item');
         const case_state = [];
         for (let i = 0; i < case_items.length; ++i) {
             // There can be several states in the same item: A, B: next = C;
             const expressions = this.get_item_multiple_from_childs(case_items[i], 'case_item_expression');
             for (const expression of expressions) {
+                const transitions = this.get_transitions(case_items[i], state_variable_name, undefined);
+                for (const transition of transitions) {
+                    if (current_state.includes(transition.destination)) {
+                        transition.destination = expression.text;
+                    }
+                }
                 case_state.push({
                     'name': expression.text,
-                    'transitions': this.get_transitions(case_items[i], state_variable_name, undefined),
+                    'transitions': transitions,
                     'start_position': [expression.startPosition.row, expression.startPosition.column],
                     'end_position': [expression.endPosition.row, expression.endPosition.column]
                 });
@@ -506,19 +573,14 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
             const start_position = [s_position.row, e_position.column - 1];
             const end_position = [e_position.row, e_position.column];
 
-            let condition = '';
-            if (metacondition !== '' && metacondition !== undefined) {
-                condition = metacondition;
+            for (const option of get_expression_options(tmp_destination)) {
+                transitions.push({
+                    'condition': [option.condition, metacondition].filter(Boolean).join('\n'),
+                    'destination': option.value,
+                    'start_position': start_position,
+                    'end_position': end_position
+                });
             }
-
-            const destination = tmp_destination;
-            const transition = {
-                'condition': condition,
-                'destination': destination,
-                'start_position': start_position,
-                'end_position': end_position
-            };
-            transitions.push(transition);
         }
         return transitions;
     }
@@ -565,12 +627,6 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
                 if (tmp_destination !== undefined) {
                     destination = tmp_destination;
                     if (condition !== undefined && destination !== undefined) {
-                        const transition = {
-                            'condition': '',
-                            'destination': '',
-                            'start_position': start_position,
-                            'end_position': end_position
-                        };
                         if (metacondition !== undefined && metacondition !== '') {
                             condition += `\n${metacondition}`;
                             const current_conditions = condition.split('\n');
@@ -583,11 +639,15 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
                             condition = condition_tmp;
                         }
 
-                        transition.condition = condition;
-                        transition.destination = destination;
+                        const if_condition = condition;
                         last = 1;
-                        assign_transitions = [transition];
-                        last_transitions = [transition];
+                        last_transitions = get_expression_options(destination).map(option => ({
+                            'condition': [option.condition, if_condition].filter(Boolean).join('\n'),
+                            'destination': option.value,
+                            'start_position': start_position,
+                            'end_position': end_position
+                        }));
+                        assign_transitions = last_transitions;
                     }
                 }
             }

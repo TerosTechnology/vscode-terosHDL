@@ -74,8 +74,11 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
             if (states !== undefined) {
                 for (let j = 0; j < states.length; ++j) {
                     if (this.check_stm(states[j]) === true) {
-                        stm.push(states[j]);
                         const svg_tmp = this.json_to_svg(states[j]);
+                        if (svg_tmp === undefined) {
+                            continue;
+                        }
+                        stm.push(states[j]);
                         const stm_tmp = {
                             'image': svg_tmp,
                             'description': states[j].description
