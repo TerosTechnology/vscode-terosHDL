@@ -130,12 +130,14 @@ export class Creator extends Section_creator_interface {
 
         // Remove doxygen
         const doxygen_description = doxygen.parse_doxygen(description);
+        // Prepare the lists before the HTML conversion
+        const description_text = utils.convert_unordered_lists_to_markdown(doxygen_description.text);
         // Parse wavedrom
-        let wavedrom_description_norm = this.parse_wavedrom(doxygen_description.text, svg_path_dir,
+        let wavedrom_description_norm = this.parse_wavedrom(description_text, svg_path_dir,
             image_basename, output_type);
         // Normalize
         if (output_type === common_documenter.doc_output_type.HTML) {
-            wavedrom_description_norm = utils.normalize_description(wavedrom_description_norm);
+            wavedrom_description_norm = utils.flatten_description(wavedrom_description_norm);
         }
         else {
             wavedrom_description_norm = utils.normalize_description_markdown(wavedrom_description_norm);

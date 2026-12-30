@@ -27,7 +27,7 @@ image:
 
 
 
-![alt text](wavedrom_fgD90.svg "title")
+![alt text](wavedrom_fpUS0.svg "title")
 
  
 
@@ -35,7 +35,7 @@ Example of bitfield:
 
 
 
-![alt text](wavedrom_D2eS1.svg "title")
+![alt text](wavedrom_jn9w1.svg "title")
 
  
 
