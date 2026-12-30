@@ -292,4 +292,73 @@ describe('standalone_vhdl', () => {
             expect(get_tokens(result.code_formatted)).toEqual(get_tokens(code));
         }
     });
+
+    describe('PSL and case', () => {
+        const format = async (lines: string[]) => {
+            const code = ['architecture a of e is', 'begin', ...lines, 'end architecture;'].join('\n');
+            const options = { ...cfg.get_default_config().formatter.standalone };
+            const result = await new Standalone_vhdl().format_from_code(code, options, '');
+            expect(result.successful).toBe(true);
+            return result.code_formatted.split('\n').slice(2, -1);
+        };
+
+        it.each([
+            'p0 : assert always {a} |=> {b};',
+            'p1 : assert always {cnt = MAX - 1} |-> {b = \'1\'} report "a |=> b" severity failure;',
+            'p2 : assert always a -> next[3] (b);',
+            'p3 : assert always (a <-> b);',
+            'p4 : assert always {a[*3]; b[+]; c[->2]; d[=1]} |=> {b && c};',
+            'p5 : assert always {a; {b[*]; c}} |-> {b || c}!; -- {a; b} |-> c',
+        ])('does not change the PSL operators: %s', async (line) => {
+            expect(await format([line])).toEqual([`  ${line}`]);
+        });
+
+        it.each([
+            "c <= '$';",
+            "c <= '$' & '`' & 'a'; -- costs $' $& $1 $$",
+            's <= "$& $1 $$ $\'";',
+        ])('does not change the character $: %s', async (line) => {
+            expect(await format([line, 'a <= b;'])).toEqual([`  ${line}`, '  a <= b;']);
+        });
+
+        it('formats the operators that are not PSL', async () => {
+            expect(await format(['a<=b-c;', 'a<=b&c;', 'a<=(b=>c,d=>e|f);'])).toEqual([
+                '  a <= b - c;', '  a <= b & c;', '  a <= (b => c, d => e | f);'
+            ]);
+        });
+
+        const case_code = [
+            '  process (clk)',
+            '  begin',
+            '    case state is',
+            '      when A =>',
+            "        if x = '1' then",
+            '          y <= a;',
+            '        end if;',
+            '      when B | C =>',
+            '        y   <= b;',
+            '        zzz <= c;',
+            '      when D => -- comment',
+            '        y <= d;',
+            '      when E      => null;',
+            '      when F      => y <= f; -- comment',
+            '      when others =>',
+            '        lbl : for i in 0 to 3 loop',
+            '          v(i) := (others => 0);',
+            '        end loop;',
+            '    end case;',
+            '    y <= e;',
+            '  end process;',
+        ];
+
+        it('writes in a new line the code of a when with several statements', async () => {
+            const code = case_code.join('\n').replace(/(when (?:A|B \| C|others) =>)\n +/g, '$1 ').split('\n');
+            expect(code.length).toBe(case_code.length - 3);
+            expect(await format(code)).toEqual(case_code);
+        });
+
+        it('does not change a case with the correct format', async () => {
+            expect(await format(case_code)).toEqual(case_code);
+        });
+    });
 });

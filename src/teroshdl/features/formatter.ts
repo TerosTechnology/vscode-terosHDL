@@ -24,6 +24,7 @@ import { e_formatter_general_formatter_verilog, e_formatter_general_formatter_vh
 import { globalLogger } from '../logger';
 import { LANGUAGE } from 'colibri/common/general';
 import * as FormatterManager from 'colibri/formatter/formatter';
+import { keep_indentation } from 'colibri/formatter/selection';
 
 let formatter_vhdl: Formatter | undefined = undefined;
 let formatter_verilog: Formatter | undefined = undefined;
@@ -54,7 +55,7 @@ class Formatter {
         }
     }
 
-    public get_formatter_config() {
+    public get_formatter_config(extraArguments = '') {
         const configCurrent = utils.getConfig(this.manager);
         if (this.lang === LANGUAGE.VHDL) {
             const formatter_name = configCurrent.formatter.general.formatter_vhdl;
@@ -78,7 +79,7 @@ class Formatter {
             }
             else if (formatter_name === e_formatter_general_formatter_verilog.verible) {
                 const config = {
-                    format_args : configCurrent.formatter.verible.format_args,
+                    format_args : `${configCurrent.formatter.verible.format_args} ${extraArguments}`.trim(),
                     path: configCurrent.tools.verible.installation_path
                 };
                 return config;
@@ -108,9 +109,9 @@ class Formatter {
         return '';
     }
 
-    public async format(code) {
+    public async format(code: string, extraArguments = '') {
         const formatter_name = this.get_formatter_name();
-        const formater_config = this.get_formatter_config();
+        const formater_config = this.get_formatter_config(extraArguments);
         const formatter = new FormatterManager.Formatter();
         const pypath = utils.getConfig(this.manager).general.general.pypath;
         const result = await formatter.format_from_code(formatter_name, code, formater_config, pypath);
@@ -168,12 +169,13 @@ export class Formatter_manager {
         this.formatterVerilog = formatter_verilog;
         this.formatterVhdl = formatter_vhdl;
 
-        const disposable = vscode.languages.registerDocumentFormattingEditProvider(
-            [{ scheme: "file", language: "vhdl" }, { scheme: "file", language: "verilog" },
-            { scheme: "file", language: "systemverilog" }],
-            { provideDocumentFormattingEdits }
+        const selector = [{ scheme: "file", language: "vhdl" }, { scheme: "file", language: "verilog" },
+            { scheme: "file", language: "systemverilog" }];
+        context.subscriptions.push(
+            vscode.languages.registerDocumentFormattingEditProvider(selector, { provideDocumentFormattingEdits }),
+            vscode.languages.registerDocumentRangeFormattingEditProvider(selector,
+                { provideDocumentRangeFormattingEdits })
         );
-        context.subscriptions.push(disposable);
         context.subscriptions.push(
             vscode.commands.registerCommand(
                 'teroshdl.format',
@@ -185,72 +187,44 @@ export class Formatter_manager {
     }
 }
 
-async function provideDocumentFormattingEdits(document: vscode.TextDocument, options: vscode.FormattingOptions,
-    token: vscode.CancellationToken): Promise<vscode.TextEdit[]> {
+/** Format the code with the formatter of the language. It returns undefined if there is an error. */
+async function formatCode(languageId: string, code: string, extraArguments = ''): Promise<string | undefined> {
+    const formatter = languageId === 'vhdl' ? formatter_vhdl : formatter_verilog;
+    const result = await formatter?.format(code, extraArguments);
+    return result?.successful ? result.code_formatted : undefined;
+}
 
-    const edits: vscode.TextEdit[] = [];
-    if (formatter_verilog === undefined || formatter_vhdl === undefined){
-        return edits;
-    }
+export async function provideDocumentFormattingEdits(document: vscode.TextDocument): Promise<vscode.TextEdit[]> {
+    const code = await formatCode(document.languageId, document.getText());
+    return code === undefined ? [] : [vscode.TextEdit.replace(getDocumentRange(document), code)];
+}
 
-    //Get document code
-    let code_document: string = document.getText();
-    let selection_document = getDocumentRange(document);
+/** Format the selected lines, the rest of the document is not modified. */
+export async function provideDocumentRangeFormattingEdits(document: vscode.TextDocument,
+    range: vscode.Range): Promise<vscode.TextEdit[]> {
 
-    //Get selected text
-    let editor = vscode.window.activeTextEditor;
-    let selection_selected_text;
-    let code_selected_text: string = '';
-    if (editor !== undefined) {
-        selection_selected_text = editor.selection;
-        code_selected_text = editor.document.getText(editor.selection);
-    }
-
-    //Code to format
-    let format_mode_selection: boolean = false;
-    let code_to_format: string = '';
-    let selection_to_format;
-    if (code_selected_text !== '') {
-        let init: number = utils.line_index_to_character_index(selection_selected_text._start._line,
-            selection_selected_text._start._character, code_document);
-        let end: number = utils.line_index_to_character_index(selection_selected_text._end._line,
-            selection_selected_text._end._character, code_document);
-        let selection_add: string = "#$$#colibri#$$#" + code_selected_text + "%%!!teros!!%%";
-        code_to_format = utils.replace_range(code_document, init, end, selection_add);
-        format_mode_selection = true;
-
-        code_to_format = code_selected_text;
-        selection_to_format = selection_selected_text;
-    }
-    else {
-        code_to_format = code_document;
-        selection_to_format = selection_document;
+    const formatter = document.languageId === 'vhdl' ? formatter_vhdl : formatter_verilog;
+    const formatterName = formatter?.get_formatter_name();
+    if (formatterName === e_formatter_general_formatter_vhdl.vsg) {
+        vscode.window.showInformationMessage('VSG can only format the complete document.');
+        return [];
     }
 
-    let code_format: string;
-    let sucessful = false;
-    if (document.languageId === "vhdl") {
-        const result = await formatter_vhdl.format(code_to_format);
-        code_format = result.code_formatted;
-        sucessful = result.successful;
+    // Complete lines. If the selection ends at the beginning of a line, that line is not selected
+    const lastLine = range.end.character === 0 && range.end.line > range.start.line
+        ? range.end.line - 1 : range.end.line;
+
+    if (formatterName === e_formatter_general_formatter_verilog.verible) {
+        // Verible needs the complete document
+        const formatted = await formatCode(document.languageId, document.getText(),
+            `--lines=${range.start.line + 1}-${lastLine + 1}`);
+        return formatted === undefined ? [] : [vscode.TextEdit.replace(getDocumentRange(document), formatted)];
     }
-    else {
-        const result = await formatter_verilog.format(code_to_format);
-        code_format = result.code_formatted;
-        sucessful = result.successful;
-    }
-    //Error
-    if (sucessful === false) {
-        return edits;
-    }
-    else {
-        const replacement = vscode.TextEdit.replace(
-            selection_to_format,
-            code_format
-        );
-        edits.push(replacement);
-        return edits;
-    }
+
+    const lines = new vscode.Range(range.start.line, 0, lastLine, document.lineAt(lastLine).text.length);
+    const code = document.getText(lines);
+    const formatted = code.trim() === '' ? undefined : await formatCode(document.languageId, code);
+    return formatted === undefined ? [] : [vscode.TextEdit.replace(lines, keep_indentation(code, formatted))];
 }
 
 export const getDocumentRange = (document: vscode.TextDocument): vscode.Range => {
