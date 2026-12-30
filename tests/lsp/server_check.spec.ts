@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with TerosHDL.  If not, see <https://www.gnu.org/licenses/>.
 
-import { checkServerRuns } from '../../src/teroshdl/features/language_provider/lsp/server_check';
+import { checkServerRuns, findServer } from '../../src/teroshdl/features/language_provider/lsp/server_check';
 
 jest.mock('child_process', () => ({ execFile: jest.fn() }));
 import { execFile } from 'child_process';
@@ -62,5 +62,35 @@ describe('checkServerRuns', () => {
         const [file, args] = (execFile as unknown as jest.Mock).mock.calls[0];
         expect(file).toBe('/path with space/vhdl_ls');
         expect(args).toEqual(['--version']);
+    });
+});
+
+describe('findServer', () => {
+    const bundled = '/extension/server/vhdl_ls';
+
+    async function find(working: string[]) {
+        const tried: string[] = [];
+        const found = await findServer(bundled, 'vhdl_ls', async (binPath) => {
+            tried.push(binPath);
+            return working.includes(binPath);
+        });
+        return { found, tried };
+    }
+
+    it('uses the bundled server and does not look for others', async () => {
+        const { found, tried } = await find([bundled, '/usr/local/bin/vhdl_ls']);
+        expect(found).toBe(bundled);
+        expect(tried).toEqual([bundled]);
+    });
+
+    it.each(['/opt/homebrew/bin/vhdl_ls', '/usr/local/bin/vhdl_ls', 'vhdl_ls'])(
+        'uses %s when the bundled server does not run', async (installed) => {
+            expect((await find([installed])).found).toBe(installed);
+        });
+
+    it('returns undefined when there is no server', async () => {
+        const { found, tried } = await find([]);
+        expect(found).toBeUndefined();
+        expect(tried).toEqual([bundled, '/opt/homebrew/bin/vhdl_ls', '/usr/local/bin/vhdl_ls', 'vhdl_ls']);
     });
 });

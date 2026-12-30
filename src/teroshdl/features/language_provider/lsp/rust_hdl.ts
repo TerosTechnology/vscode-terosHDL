@@ -11,7 +11,7 @@ import vscode = require('vscode');
 import { ExtensionContext } from 'vscode';
 import { Multi_project_manager } from 'colibri/project_manager/multi_project_manager';
 import * as utils from '../../utils/utils';
-import { checkServerRuns } from './server_check';
+import { checkServerRuns, findServer } from './server_check';
 
 import {
     LanguageClient,
@@ -23,10 +23,14 @@ import {
 import { e_linter_general_linter_vhdl } from 'colibri/config/config_declaration';
 
 const isWindows = process.platform === 'win32';
-const isMac = process.platform === 'darwin';
 function getLanguageServerName(): string {
-    if (isWindows) { return 'vhdl_ls-x86_64-pc-windows-msvc'; }
-    if (isMac) { return process.arch === 'arm64' ? 'vhdl_ls-aarch64-apple-darwin' : 'vhdl_ls-x86_64-apple-darwin'; }
+    if (isWindows) {
+        return 'vhdl_ls-x86_64-pc-windows-msvc';
+    }
+    if (process.platform === 'darwin') {
+        // There is no official release for Intel, an installed vhdl_ls is used there
+        return 'vhdl_ls-aarch64-apple-darwin';
+    }
     return 'vhdl_ls-x86_64-unknown-linux-musl';
 }
 const languageServerName = getLanguageServerName();
@@ -69,46 +73,23 @@ export class Rusthdl_lsp {
         const languageServerDir = this.context.asAbsolutePath(path.join('server', 'vhdl_ls'));
         const current_language_server_version = this.embeddedVersion(languageServerDir);
 
-        const bundledPath = path.join(
-            'server',
-            'vhdl_ls',
-            current_language_server_version,
-            languageServerName,
-            'bin',
-            languageServerBinaryName + (isWindows ? '.exe' : '')
+        const bundledFolder = this.context.asAbsolutePath(
+            path.join('server', 'vhdl_ls', current_language_server_version, languageServerName)
         );
-        // Store the resolved absolute path so getServerOptionsEmbedded can use it directly
-        languageServer = this.context.asAbsolutePath(bundledPath);
+        const bundledPath = path.join(bundledFolder, 'bin', languageServerBinaryName + (isWindows ? '.exe' : ''));
 
-        const bundledLibrariesDir = this.context.asAbsolutePath(
-            path.join('server', 'vhdl_ls', current_language_server_version, languageServerName, 'vhdl_libraries')
-        );
-        languageServerLibraries = fs.existsSync(path.join(bundledLibrariesDir, 'vhdl_ls.toml')) ? bundledLibrariesDir : undefined;
-
-        let server_path = this.context.asAbsolutePath(bundledPath);
-        let is_alive = await checkServerRuns(server_path, languageServerBinaryName);
-        if (is_alive === false) {
-            // Bundled binary failed (e.g. wrong platform); try system-installed vhdl_ls
-            const systemPaths = [
-                '/opt/homebrew/bin/vhdl_ls',
-                '/usr/local/bin/vhdl_ls',
-                'vhdl_ls',
-            ];
-            for (const sysPath of systemPaths) {
-                is_alive = await checkServerRuns(sysPath, languageServerBinaryName);
-                if (is_alive) {
-                    languageServer = sysPath;
-                    break;
-                }
-            }
-        }
-        if (is_alive === false) {
+        const serverPath = await findServer(bundledPath, languageServerBinaryName,
+            (binPath) => checkServerRuns(binPath, languageServerBinaryName));
+        if (serverPath === undefined) {
             return false;
         }
+        languageServer = serverPath;
+        // An installed server may not have the standard libraries next to it
+        languageServerLibraries = serverPath === bundledPath ? undefined : path.join(bundledFolder, 'vhdl_libraries');
 
         // Get language server configuration and command to start server
         let serverOptions: ServerOptions;
-        serverOptions = this.getServerOptionsEmbedded(this.context);
+        serverOptions = this.getServerOptionsEmbedded();
 
         // Options to control the language client
         let clientOptions: LanguageClientOptions = {
@@ -147,7 +128,7 @@ export class Rusthdl_lsp {
         }
     }
 
-    getServerOptionsEmbedded(_context: ExtensionContext) {
+    getServerOptionsEmbedded() {
         const config = utils.getConfig(this.manager);
         const linter_name = config.linter.general.linter_vhdl;
         let args: string[] = [];

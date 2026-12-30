@@ -31,3 +31,24 @@ export function checkServerRuns(binPath: string, binaryName: string): Promise<bo
         });
     });
 }
+
+/**
+ * Returns the first path that works, or undefined. The bundled server goes first. The Homebrew folders are
+ * listed because VSCode does not have them in the PATH when it is opened from the macOS Finder.
+ */
+export async function findServer(bundledPath: string, binaryName: string,
+    check: (binPath: string) => Promise<boolean>): Promise<string | undefined> {
+
+    const candidates = [
+        bundledPath,
+        `/opt/homebrew/bin/${binaryName}`,
+        `/usr/local/bin/${binaryName}`,
+        binaryName
+    ];
+    for (const candidate of candidates) {
+        if (await check(candidate)) {
+            return candidate;
+        }
+    }
+    return undefined;
+}
