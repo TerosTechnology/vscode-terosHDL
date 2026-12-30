@@ -15,6 +15,29 @@
     
     <link rel="stylesheet" href="{{css_common_path}}" type="text/css" />
     <link rel="stylesheet" href="{{css_bootstrap_path}}" type="text/css" />
+    <style>
+        /* Leave room for the toolbar and the text above the diagram */
+        .diagram {
+            position: relative;
+            height: calc(100vh - 230px);
+            min-height: 280px;
+            margin: 0 1rem 1rem;
+            border: 1px solid #dee2e6;
+            border-radius: 0.25rem;
+        }
+
+        .diagram > svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .diagram-zoom {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background-color: #ffffff;
+        }
+    </style>
 </head>
 
 <body>
@@ -44,7 +67,8 @@
             <div id="inner" class="fuck"></div>
         </div>
         <div class="config">
-            <p><br><br>You can click nodes or conditions to navigate to the corresponding HDL code.</p>
+            <p><br><br>Click a state or a condition to go to its code.
+                Use the buttons or the mouse wheel to zoom and drag to move.</p>
             <p id="message"></p>
         </div>
         <div id="container"></div>
