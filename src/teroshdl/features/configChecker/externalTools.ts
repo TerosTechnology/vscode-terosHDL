@@ -24,7 +24,7 @@ import {
     e_tools_nextpnr_target_family
 } from 'colibri/config/config_declaration';
 import { appendMsg, buildTitle, INTROICON, replaceByResult } from './utils';
-import { BinaryCheck, checkBinary } from 'colibri/toolChecker/utils';
+import { BinaryCheck, checkBinary, VIVADO_VERSION_PATTERN } from 'colibri/toolChecker/utils';
 import { OS } from 'colibri/process/common';
 import { get_os } from 'colibri/process/utils';
 import * as file_utils from 'colibri/utils/file_utils';
@@ -211,7 +211,10 @@ export async function checkExternalToolManager(currentConfig: e_config) {
             selectedTool === e_tools_general_select_tool.rivierapro ? ['rivierapro', 'riviera'] : selectedTool;
         binaryName = binaryName === e_tools_general_select_tool.icarus ? 'iverilog' : binaryName;
 
-        let result = await checkBinary(selectedTool, installationPath, binaryName, [versionArgument]);
+        const versionPattern =
+            selectedTool === e_tools_general_select_tool.vivado ? VIVADO_VERSION_PATTERN : undefined;
+
+        let result = await checkBinary(selectedTool, installationPath, binaryName, [versionArgument], versionPattern);
         msg = appendMsg(result, msg, selectedTool.toLocaleUpperCase());
         msg += '\n';
         if (!result.successfulConfig) {

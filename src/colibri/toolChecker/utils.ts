@@ -19,8 +19,13 @@
 import { OS } from '../process/common';
 import { Process } from '../process/process';
 import { get_os } from '../process/utils';
+import { check_if_path_exist, normalize_path } from '../utils/file_utils';
 import { join } from 'path';
 import * as path from 'path';
+
+// "vivado -version" can exit with an error code on Windows although it works,
+// so the version printed by the tool is also accepted.
+export const VIVADO_VERSION_PATTERN = /\bvivado (simulator )?v\d{4}\.\d/i;
 
 interface BinaryCheckResult {
     successful: boolean;
@@ -41,7 +46,8 @@ export async function checkBinary(
     displayName: string,
     binaryFolder: string,
     binaryName: string | string[],
-    argumentList: string[]
+    argumentList: string[],
+    versionPattern?: RegExp
 ): Promise<BinaryCheck> {
     let completeMsgList: string[] = [];
     let binaryFolderPath = binaryFolder;
@@ -50,7 +56,7 @@ export async function checkBinary(
     //check in system path
     if (binaryFolder === '') {
         for (const currentBinary of binaryNames) {
-            const result = await checkBinaryInSystemPath(displayName, currentBinary, argumentList);
+            const result = await checkBinaryInSystemPath(displayName, currentBinary, argumentList, versionPattern);
             completeMsgList = [...completeMsgList, ...result.messageList];
             if (result.successful) {
                 return {
@@ -78,7 +84,8 @@ export async function checkBinary(
             ////////////////////////////////////////////////////////////////////////
             // check adding the binary name to the end of the path
             binaryFolderPath = `${binaryFolder}${path.sep}${currentBinary}`;
-            let result = await checkBinaryInCompletePath(displayName, binaryFolderPath, argumentList, checkWithExe);
+            let result = await checkBinaryInCompletePath(displayName, binaryFolderPath, argumentList, checkWithExe,
+                versionPattern);
 
             completeMsgList = [...completeMsgList, ...result.messageList];
             if (result.successful) {
@@ -92,7 +99,8 @@ export async function checkBinary(
             }
             
             // check adding the binary name to the end of the path with opposite exe setting
-            result = await checkBinaryInCompletePath(displayName, binaryFolderPath, argumentList, !checkWithExe);
+            result = await checkBinaryInCompletePath(displayName, binaryFolderPath, argumentList, !checkWithExe,
+                versionPattern);
 
             completeMsgList = [...completeMsgList, ...result.messageList];
             if (result.successful) {
@@ -101,7 +109,8 @@ export async function checkBinary(
                     binaryPath: binaryFolder,
                     messageList: result.messageList,
                     successfulFind: result.successful,
-                    successfulConfig: false,
+                    // On Windows the tool can be a script (vivado.bat), it is found without the .exe
+                    successfulConfig: checkWithExe,
                 };
             }
         }
@@ -109,7 +118,8 @@ export async function checkBinary(
         ////////////////////////////////////////////////////////////////////////
         // checking directly with the path
         ////////////////////////////////////////////////////////////////////////
-        let result = await checkBinaryInCompletePath(displayName, binaryFolder, argumentList, checkWithExe);
+        let result = await checkBinaryInCompletePath(displayName, binaryFolder, argumentList, checkWithExe,
+            versionPattern);
         completeMsgList = [...completeMsgList, ...result.messageList];
         if (result.successful) {
             return {
@@ -122,7 +132,8 @@ export async function checkBinary(
         }
 
         // check directly with the path adding exe
-        result = await checkBinaryInCompletePath(displayName, binaryFolder, argumentList, !checkWithExe);
+        result = await checkBinaryInCompletePath(displayName, binaryFolder, argumentList, !checkWithExe,
+            versionPattern);
         completeMsgList = [...completeMsgList, ...result.messageList];
         if (result.successful) {
             return {
@@ -136,7 +147,7 @@ export async function checkBinary(
 
         // try in system path
         for (const currentBinary of binaryNames) {
-            result = await checkBinaryInSystemPath(displayName, currentBinary, argumentList);
+            result = await checkBinaryInSystemPath(displayName, currentBinary, argumentList, versionPattern);
             completeMsgList = [...completeMsgList, ...result.messageList];
             if (result.successful) {
                 return {
@@ -162,10 +173,11 @@ export async function checkBinary(
 export async function checkBinaryInSystemPath(
     displayName: string,
     binaryName: string,
-    argumentList: string[]
+    argumentList: string[],
+    versionPattern?: RegExp
 ): Promise<BinaryCheckResult> {
     const msgList = [getSearchedMessage(displayName, '')];
-    const result = await runBinary(binaryName, argumentList);
+    const result = await runBinary(binaryName, argumentList, versionPattern);
     if (result.successful) {
         msgList.push(getFoundMessage(displayName, '', result.command));
         return { successful: true, command: result.command, messageList: msgList, binaryPath: binaryName };
@@ -199,13 +211,14 @@ export async function checkBinaryInCompletePath(
     displayName: string,
     binaryPath: string,
     argumentList: string[],
-    addExe: boolean
+    addExe: boolean,
+    versionPattern?: RegExp
 ): Promise<BinaryCheckResult> {
     
     binaryPath = binaryPath + (addExe ? '.exe' : '');
     const msgList = [getSearchedMessage(displayName, binaryPath)];
 
-    const result = await runBinary(binaryPath, argumentList);
+    const result = await runBinary(binaryPath, argumentList, versionPattern);
     if (result.successful) {
         msgList.push(getFoundMessage(displayName, binaryPath, result.command));
         return { successful: true, command: result.command, messageList: msgList, binaryPath: binaryPath };
@@ -215,10 +228,15 @@ export async function checkBinaryInCompletePath(
     }
 }
 
-export async function runBinary(binaryPath: string, argumentList: string[]) {
+export async function runBinary(binaryPath: string, argumentList: string[], versionPattern?: RegExp) {
     const process = new Process();
-    const command = binaryPath + " " + argumentList.join(' ');
+    // The path can include a previous command (schematic), so only real files are quoted
+    const binary = check_if_path_exist(binaryPath) ? normalize_path(binaryPath) : binaryPath;
+    const command = binary + " " + argumentList.join(' ');
     const result = await process.exec_wait(command);
+    if (!result.successful && versionPattern?.test(result.stdout)) {
+        result.successful = true;
+    }
     return result;
 }
 

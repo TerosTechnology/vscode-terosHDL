@@ -25,7 +25,7 @@ import { LANGUAGE } from "../common/general";
 import { Base_linter } from "./base_linter";
 import * as common from "./common";
 import * as path_lib from "path";
-import { BinaryCheck, checkBinary } from "colibri/toolChecker/utils";
+import { BinaryCheck, checkBinary, VIVADO_VERSION_PATTERN } from "../toolChecker/utils";
 
 export class Vivado extends Base_linter {
     binary = "vivado";
@@ -40,7 +40,8 @@ export class Vivado extends Base_linter {
         // Vivado installations can expose either wrapper binaries (vivado) or
         // direct lint binaries (xvhdl/xvlog), depending on the configured folder.
         const binaryCandidates = ["xvhdl", "xvlog", "vivado"];
-        return await checkBinary(this.constructor.name, installationPath, binaryCandidates, this.argumentToCheck);
+        return await checkBinary(this.constructor.name, installationPath, binaryCandidates, this.argumentToCheck,
+            VIVADO_VERSION_PATTERN);
     }
 
     public set_binary(file: string) {
