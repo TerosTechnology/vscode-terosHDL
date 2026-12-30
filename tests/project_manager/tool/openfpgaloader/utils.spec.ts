@@ -46,6 +46,17 @@ describe('openfpgaloader utils', () => {
         expect(message).toContain('Permission denied');
     });
 
+    it('reports a cable that is found but cannot be opened as a permission error', () => {
+        // Real output when the user has no write access to the USB device
+        const message = parseDetectionError(
+            'unable to open ftdi device: -4 (usb_open() failed)\n' +
+            'JTAG init failed with: unable to open ftdi device'
+        );
+
+        expect(message).toContain('Permission denied');
+        expect(message).toContain('udev');
+    });
+
     it('maps binary-not-found errors to installation guidance', () => {
         const message = parseDetectionError('/bin/sh: 1: openFPGALoader: not found');
 

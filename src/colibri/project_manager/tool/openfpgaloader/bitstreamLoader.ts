@@ -3,7 +3,7 @@ import { ChildProcess, spawn } from 'child_process';
 import * as file_utils from 'colibri/utils/file_utils';
 import { t_loader_action_result } from '../common';
 import { executeCommandWait, getBinary } from './executor';
-import { t_openfpgaloader_config } from './utils';
+import { isPermissionError, PERMISSION_MESSAGE, t_openfpgaloader_config } from './utils';
 
 export type t_openfpgaloader_load_options = {
     cable?: string;
@@ -26,11 +26,8 @@ function mapLoadErrorMessage(rawOutput: string): string {
         return 'Device busy. Another process is using the JTAG cable/device.';
     }
 
-    if (
-        lower.includes('permission denied') ||
-        lower.includes('access denied')
-    ) {
-        return 'Permission denied while accessing the JTAG cable/device.';
+    if (isPermissionError(output)) {
+        return PERMISSION_MESSAGE;
     }
 
     if (lower.includes('timeout')) {

@@ -57,6 +57,20 @@ export function parseDetectOutput(stdout: string): t_board_list[] {
     }));
 }
 
+export const PERMISSION_MESSAGE = 'Permission denied while opening the JTAG cable. ' +
+    'Check the udev rules (Linux) or the USB driver (Windows).';
+
+/**
+ * libftdi does not say "permission denied": it finds the cable but usb_open() fails.
+ * When there is no cable the message is "device not found" instead.
+ */
+export function isPermissionError(output: string): boolean {
+    const lower = output.toLowerCase();
+    return lower.includes('permission denied') ||
+        lower.includes('access denied') ||
+        lower.includes('usb_open() failed');
+}
+
 export function parseDetectionError(stderr: string): string {
     const message = (stderr || '').trim();
     const lower = message.toLowerCase();
@@ -70,11 +84,8 @@ export function parseDetectionError(stderr: string): string {
         return 'openFPGALoader not found. Check installation_path or install the tool.';
     }
 
-    if (
-        lower.includes('permission denied') ||
-        lower.includes('access denied')
-    ) {
-        return 'Permission denied. Configure the udev rules for your JTAG cable.';
+    if (isPermissionError(message)) {
+        return PERMISSION_MESSAGE;
     }
 
     if (lower.includes('timeout')) {
