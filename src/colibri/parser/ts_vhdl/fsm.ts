@@ -165,12 +165,9 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
 
         const variables = this.search_multiple_in_tree(p, 'simple_variable_assignment');
         for (let i = 0; i < variables.length; ++i) {
-            let rigth = this.get_item_from_childs(variables[i], 'waveforms');
-            if (rigth === undefined) {
-                rigth = this.get_item_from_childs_last(variables[i], 'simple_name');
-            }
+            const rigth = this.get_rigth_simple_variable_assignment(variables[i]);
             if (rigth !== undefined) {
-                const rigth_text = rigth.text.toLowerCase();
+                const rigth_text = rigth.toLowerCase();
                 const left = this.get_left_simple_waveform_assignment(variables[i]);
                 if (state_names.includes(rigth_text) === true) {
                     candidates.push(left);
@@ -519,7 +516,7 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
 
     check_get_simple_waveform_assignment(p: any, state_variable_name: any) {
         let destination = undefined;
-        if (state_variable_name === undefined) {
+        if (!state_variable_name) {
             return destination;
         }
         if (this.get_left_simple_waveform_assignment(p).toLowerCase() === state_variable_name.toLowerCase()) {
@@ -530,7 +527,7 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
 
     check_get_simple_variable_assignment(p: any, state_variable_name: any) {
         let destination = undefined;
-        if (state_variable_name === undefined) {
+        if (!state_variable_name) {
             return destination;
         }
         if (this.get_left_simple_waveform_assignment(p).toLowerCase() === state_variable_name.toLowerCase()) {
