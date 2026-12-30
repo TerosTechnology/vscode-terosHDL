@@ -72,4 +72,38 @@ end r;`, '!');
         expect(get_descriptions(element.get_process_array())).toEqual([['p', 'my process']]);
         expect(get_descriptions(element.get_type_array()[0].enum_elements)).toEqual([['A', 'state A'], ['B', 'state B']]);
     });
+
+    it('SystemVerilog', async () => {
+        const parser: any = await new Factory().get_parser(LANGUAGE.SYSTEMVERILOG);
+        const element = await parser.get_all(`
+/*!
+My
+documentation is
+here
+*/
+module a #(
+  parameter W = 3 /*! width */
+) (
+  /*! port a
+      second line */
+  input a,
+  /* not documentation */
+  input b,
+  output c /*! port c */
+);
+/*!
+ * signal s
+ * - item
+ */
+wire s;
+wire t; /*! signal t */
+/*! my process */
+always @(posedge a) begin c <= b; end
+endmodule`, '!');
+        expect(element.description.trim()).toBe('My\ndocumentation is\nhere');
+        expect(get_descriptions(element.get_generic_array())).toEqual([['W', 'width']]);
+        expect(get_descriptions(element.get_port_array())).toEqual([['a', 'port a\nsecond line'], ['b', ''], ['c', 'port c']]);
+        expect(get_descriptions(element.get_signal_array())).toEqual([['s', 'signal s\n- item'], ['t', 'signal t']]);
+        expect(element.get_process_array()[0].info.description.trim()).toBe('my process');
+    });
 });

@@ -17,6 +17,8 @@
 // You should have received a copy of the GNU General Public License
 // along with TerosHDL.  If not, see <https://www.gnu.org/licenses/>.
 
+import { get_comment_text } from "../utils";
+
 export function search_multiple_in_tree(element: any, matching_title: string) {
     const arr_match: any[] = [];
     function recursive_searchTree(element: any, matching_title: string): any {
@@ -165,7 +167,7 @@ export function set_description_to_array_port(arr: any, txt: string, general_com
 function check_comment(comment: string, comment_symbol: string) {
     let check = false;
     let result = '';
-    comment = comment.slice(2);
+    comment = get_comment_text(comment);
     if (comment_symbol === '') {
         result = comment.trim() + '\n';
         check = true;
@@ -180,7 +182,7 @@ export function get_comment_with_break(comment: any, comment_symbol: string) {
     if (comment === undefined) {
         return '';
     }
-    const txt_comment = comment.slice(2);
+    const txt_comment = get_comment_text(comment);
     if (comment_symbol === '') {
         return txt_comment + '\n';
     }
