@@ -261,8 +261,27 @@ export class Multi_project_manager {
         this.projectEmitter.emitEvent("", e_event.SELECT_PROJECT);
     }
 
+    /**
+     * Check if a name can be used for a new project.
+     * @param name Project name.
+     * @returns The reason why the name can't be used, or undefined if it's correct.
+    **/
+    public get_project_name_error(name: string): string | undefined {
+        if (!this.is_valid_project_name(name)) {
+            return "Use only letters, numbers, spaces, '-' and '_' (up to 128 characters).";
+        }
+        if (this.project_manager_list.some(prj => prj.get_name() === name)) {
+            return `Project ${name} already exists. Please use a different name.`;
+        }
+        return undefined;
+    }
+
+    private is_valid_project_name(name: string): boolean {
+        return !!name && /^[ a-zA-Z0-9_-]{1,128}$/.test(name) && !!name.trim();
+    }
+
     private validate_project_name(name: string): void {
-        if (!(name && /^[ a-zA-Z0-9_-]{1,128}$/.test(name)) || !name.trim()) {
+        if (!this.is_valid_project_name(name)) {
             throw new ProjectOperationError("Provided name is invalid or has more than 128 characters");
         }
     }

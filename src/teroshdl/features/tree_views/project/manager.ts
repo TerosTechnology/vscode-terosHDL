@@ -35,6 +35,61 @@ import { GlobalConfigManager } from "colibri/config/config_manager";
 import { QuartusProjectManager } from "colibri/project_manager/tool/quartus/quartusProjectManager";
 import * as ProjectManager from "colibri/project_manager/project_manager";
 
+enum e_project_add {
+    EMPTY_GENERIC,
+    LOAD_EXAMPLE,
+    EMPTY_QUARTUS,
+    LOAD_QUARTUS,
+    LOAD_JSON,
+    LOAD_YAML,
+    LOAD_VUNIT,
+    EMPTY_TLVERILOG,
+}
+
+const PROJECT_ADD_LIST: (vscode.QuickPickItem & { type: e_project_add })[] = [
+    {
+        type: e_project_add.EMPTY_GENERIC,
+        label: "Create an empty Generic project",
+        description: "Recommended",
+        detail: "Start here if you have your own VHDL, Verilog or SystemVerilog files.",
+    },
+    {
+        type: e_project_add.LOAD_EXAMPLE,
+        label: "Load an example project",
+        detail: "Copy a ready to use project and try TerosHDL with it.",
+    },
+    {
+        type: e_project_add.EMPTY_QUARTUS,
+        label: "Create an empty Intel® Quartus® Prime project",
+        detail: "Needs Quartus installed. You choose the device family and part.",
+    },
+    {
+        type: e_project_add.LOAD_QUARTUS,
+        label: "Load an existing Intel® Quartus® Prime project",
+        detail: "Open a .qsf file.",
+    },
+    {
+        type: e_project_add.LOAD_JSON,
+        label: "Load project from JSON EDAM",
+        detail: "Open a project described in an EDAM JSON file, the format used by Edalize.",
+    },
+    {
+        type: e_project_add.LOAD_YAML,
+        label: "Load project from YAML EDAM",
+        detail: "Open a project saved from TerosHDL or any other EDAM YAML file.",
+    },
+    {
+        type: e_project_add.LOAD_VUNIT,
+        label: "Load project from VUnit run.py",
+        detail: "Create a project with the source files of a VUnit script.",
+    },
+    {
+        type: e_project_add.EMPTY_TLVERILOG,
+        label: "Create an empty TL-Verilog project",
+        detail: "For Transaction-Level Verilog designs. It uses SandPiper.",
+    },
+];
+
 export class Project_manager extends BaseView {
     private tree: element.ProjectProvider;
     private project_manager: Multi_project_manager;
@@ -88,37 +143,27 @@ export class Project_manager extends BaseView {
     // Project
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     async add_project(item: element.Project) {
-        const PROJECT_ADD_TYPES = [
-            "Create an empty Generic project",
-            "Create an empty Intel® Quartus® Prime project",
-            "Load an existing Intel® Quartus® Prime project",
-            "Load project from JSON EDAM",
-            "Load project from YAML EDAM",
-            "Load project from VUnit run.py",
-            "Load an example project",
-            "Create an empty TL-Verilog project",
-            "Load an existing TL-Verilog project",
-        ];
-
-        const picker_value = await vscode.window.showQuickPick(PROJECT_ADD_TYPES, {
+        const picker_value = (await vscode.window.showQuickPick(PROJECT_ADD_LIST, {
             placeHolder: "Add/load a project.",
-        });
+            matchOnDetail: true,
+        }))?.type;
 
         // Empty project
-        if (picker_value === PROJECT_ADD_TYPES[0]) {
+        if (picker_value === e_project_add.EMPTY_GENERIC) {
             // Create project
-            const project_name = await utils.get_from_input_box("Set the project name", "Project name");
+            const project_name = await utils.get_project_name("Set the project name", this.project_manager);
             if (project_name !== undefined) {
                 try {
                     this.project_manager.add_project(
                         new ProjectManager.Project_manager(project_name, '', this.emitterProject,
                         getVSCodeWorkspaceStorage(this.context)));
                 } catch (error) {
+                    this.showProjectError("The project can't be created", error);
                 }
             }
         }
         // Create new Quartus project
-        else if (picker_value === PROJECT_ADD_TYPES[1]) {
+        else if (picker_value === e_project_add.EMPTY_QUARTUS) {
             // Working directory
             const working_directory = await
                 utils.get_from_open_dialog("What is the working directory for this project?", true, false, false,
@@ -128,7 +173,7 @@ export class Project_manager extends BaseView {
             }
 
             // Project name
-            const project_name = await utils.get_from_input_box("What is the name of this project?", "Project name");
+            const project_name = await utils.get_project_name("What is the name of this project?", this.project_manager);
             if (project_name === undefined) {
                 return;
             }
@@ -172,7 +217,7 @@ export class Project_manager extends BaseView {
             }
         }
         // Load from Quartus
-        else if (picker_value === PROJECT_ADD_TYPES[2]) {
+        else if (picker_value === e_project_add.LOAD_QUARTUS) {
             const path_list = await utils.get_from_open_dialog("Load Quartus project", false, true, false,
                 "Select Quartus project", { 'Quartus project (*.qsf)': ['qsf'] });
             for (const path of path_list) {
@@ -180,7 +225,7 @@ export class Project_manager extends BaseView {
             }
         }
         // Load from JSON EDAM
-        else if (picker_value === PROJECT_ADD_TYPES[3]) {
+        else if (picker_value === e_project_add.LOAD_JSON) {
             const path_list = await utils.get_from_open_dialog("Load project", false, true, true,
                 "Select JSON EDAM files", { 'JSON files (*.json, *.JSON)': ['json', 'JSON'] });
             for (const path of path_list) {
@@ -188,7 +233,7 @@ export class Project_manager extends BaseView {
             };
         }
         // Load from YAML EDAM
-        else if (picker_value === PROJECT_ADD_TYPES[4]) {
+        else if (picker_value === e_project_add.LOAD_YAML) {
             const path_list = await utils.get_from_open_dialog("Load project", false, true, true,
                 "Select YAML EDAM files", { 'YAML files (*.yaml, *.yml)': ['yaml', 'yml'] });
             for (const path of path_list) {
@@ -196,9 +241,9 @@ export class Project_manager extends BaseView {
             };
         }
         // Load from VUnit
-        else if (picker_value === PROJECT_ADD_TYPES[5]) {
+        else if (picker_value === e_project_add.LOAD_VUNIT) {
             // Create project
-            const project_name = await utils.get_from_input_box("Set the project name", "Project name");
+            const project_name = await utils.get_project_name("Set the project name", this.project_manager);
             if (project_name !== undefined) {
                 try {
                     const prj = new ProjectManager.Project_manager(
@@ -207,11 +252,12 @@ export class Project_manager extends BaseView {
                     this.project_manager.add_project(prj);
                     await utils.add_sources_from_vunit(prj, true);
                 } catch (error) {
+                    this.showProjectError("The project can't be created", error);
                 }
             }
         }
         // Load an example
-        else if (picker_value === PROJECT_ADD_TYPES[6]) {
+        else if (picker_value === e_project_add.LOAD_EXAMPLE) {
             const project_examples_types = ['Documenter examples', 'State machine examples',
                 'Xsim', 'GHDL', 'Icarus', 'IceStorm', 'ModelSim',
                 'Vivado', 'Yosys', 'VUnit', 'cocotb', 'raptor_counter', 'raptor_counter_vhdl',
@@ -272,21 +318,22 @@ export class Project_manager extends BaseView {
 
                     // Load the project from the destination folder
                     const project_path = path_lib.join(destinationFolder, 'project.yml');
-                    await this.create_project_from_yaml(project_path);
-                    
-                    showMessage(
-                        `Example project copied and loaded successfully.`, 
-                        t_message_level.INFO
-                    );
+                    if (await this.create_project_from_yaml(project_path)) {
+                        showMessage(
+                            `Example project copied and loaded successfully.`, 
+                            t_message_level.INFO
+                        );
+                    }
                 }
             }
         }
         // new sandpiper project
-        else if (picker_value === PROJECT_ADD_TYPES[7]) {
-            createProjectSandpiper(this.project_manager, this.emitterProject);
-        }
-        // load sandpiper project
-        else if (picker_value === PROJECT_ADD_TYPES[8]) {
+        else if (picker_value === e_project_add.EMPTY_TLVERILOG) {
+            try {
+                await createProjectSandpiper(this.project_manager, this.emitterProject);
+            } catch (error) {
+                this.showProjectError("The project can't be created", error);
+            }
         }
     }
 
@@ -318,6 +365,11 @@ export class Project_manager extends BaseView {
         });
     }
 
+    private showProjectError(message: string, error: unknown) {
+        const reason = error instanceof Error ? error.message : String(error);
+        showMessage(`${message}: ${reason}`, t_message_level.ERROR);
+    }
+
     async create_project_from_json(prj_path: string) {
         try {
             const prj = await ProjectManager.Project_manager.fromJson(
@@ -325,18 +377,21 @@ export class Project_manager extends BaseView {
                 getVSCodeWorkspaceStorage(this.context));
             this.project_manager.add_project(prj);
         } catch (error) {
+            this.showProjectError(`The project ${prj_path} can't be loaded`, error);
         }
     }
 
-    async create_project_from_yaml(prj_path: string) {
+    async create_project_from_yaml(prj_path: string): Promise<boolean> {
         try {
             const fileContent = read_file_sync(prj_path);
             const repJSON = yaml.load(fileContent, { json: true });
             const prj = await ProjectManager.Project_manager.fromJson(
                 repJSON, prj_path, this.emitterProject, getVSCodeWorkspaceStorage(this.context));
             this.project_manager.add_project(prj);
+            return true;
         } catch (error) {
-            // Handle error silently
+            this.showProjectError(`The project ${prj_path} can't be loaded`, error);
+            return false;
         }
     }
 
@@ -359,7 +414,7 @@ export class Project_manager extends BaseView {
     }
 
     async rename_project(item: element.Project) {
-        const new_project_name = await utils.get_from_input_box("New project name", "Project name");
+        const new_project_name = await utils.get_project_name("New project name", this.project_manager);
         if (new_project_name !== undefined) {
             try {
                 const projectName = item.get_project_name();

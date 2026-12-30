@@ -91,12 +91,18 @@ export async function get_from_open_dialog(title: string, can_select_folders: bo
     return fs_path_list;
 }
 
-export async function get_from_input_box(prompt: string, place_holder: string) {
+export async function get_from_input_box(prompt: string, place_holder: string,
+    validate?: (value: string) => string | undefined) {
     const value = await vscode.window.showInputBox({
         prompt: prompt,
         placeHolder: place_holder,
+        validateInput: validate,
     });
     return value;
+}
+
+export async function get_project_name(prompt: string, manager: Multi_project_manager): Promise<string | undefined> {
+    return get_from_input_box(prompt, "For example: fsm_example", name => manager.get_project_name_error(name));
 }
 
 export async function add_sources_from_open_dialog(prj: Project_manager, logical_name: string) {
