@@ -1,5 +1,6 @@
 import { detectDevices } from '../../../../src/colibri/project_manager/tool/openfpgaloader/deviceDetector';
 import { executeCommandWait } from '../../../../src/colibri/project_manager/tool/openfpgaloader/executor';
+import { PERMISSION_MESSAGE } from '../../../../src/colibri/project_manager/tool/openfpgaloader/utils';
 import { p_result } from '../../../../src/colibri/process/common';
 
 jest.mock('../../../../src/colibri/project_manager/tool/openfpgaloader/executor', () => ({
@@ -118,7 +119,7 @@ describe('openfpgaloader deviceDetector', () => {
         expect(result).toEqual({
             board_list: [],
             successful: false,
-            msg: 'Permission denied. Configure the udev rules for your JTAG cable.'
+            msg: PERMISSION_MESSAGE
         });
     });
 
