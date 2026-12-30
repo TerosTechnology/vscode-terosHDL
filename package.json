@@ -197,12 +197,14 @@
             {
                 "language": "verilog",
                 "scopeName": "source.verilog",
-                "path": "./syntaxes/verilog.tmLanguage"
+                "path": "./syntaxes/verilog.tmLanguage",
+                "unbalancedBracketScopes": ["meta.fork-control"]
             },
             {
                 "language": "systemverilog",
                 "scopeName": "source.systemverilog",
-                "path": "./syntaxes/systemverilog.tmLanguage"
+                "path": "./syntaxes/systemverilog.tmLanguage",
+                "unbalancedBracketScopes": ["meta.fork-control"]
             },
             {
                 "language": "tcl",
@@ -240,6 +242,13 @@
                     "when": "resourceLangId == gtkw_wavebin || resourceLangId == gtkw_waveconfig || resourceLangId == vcd",
 
                     "command": "teroshdl.waveform",
+                    "group": "navigation"
+                }
+                        
+                ,{
+                    "when": "resourceScheme == file && !explorerResourceIsFolder && (resourceLangId == vhdl || resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == TL-Verilog || resourceLangId == tcl || resourceLangId == xdc || resourceLangId == ldc || resourceLangId == ucf)",
+
+                    "command": "teroshdl.view.source.add_from_explorer",
                     "group": "navigation"
                 }
                         
@@ -562,6 +571,10 @@
                     "dark": "resources/icon/dark/add.svg"
                 },
                 "title": "Add"
+            }, 
+            {
+                "command": "teroshdl.view.source.add_from_explorer",
+                "title": "Add to TerosHDL project"
             }, 
             {
                 "command": "teroshdl.view.source.add_source_to_library",

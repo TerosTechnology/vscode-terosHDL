@@ -27,9 +27,10 @@
     ],
     "wordPattern": "(?<!\\\\)\\b([0-9a-zA-Z]+[0-9a-zA-Z_]*)\\b(?!\\\\)|(\\\\([0-9a-zA-Z]+[0-9a-zA-Z_\\\\]*)\\\\)",
     "indentationRules": {
-        "increaseIndentPattern": "^((?!(--|/\\*)).)*(\\b(begin|else|loop|generate|then)\\b|\\b(component|block|process|is|generic|port)\\b[^;]*$)",
+        "increaseIndentPattern": "^((?!(--|/\\*)).)*(\\b(begin|loop|generate|then)\\b|\\belse\\b((?!--)[^;])*(--.*)?$|\\b(component|block|process|is|generic|port)\\b[^;]*$)",
         // `^((?!(--|/\*)).)*` ignore any text in a comment
-        // `\b(begin|else|loop|generate|then)\b` increase indent on a line containing these keywords
+        // `\b(begin|loop|generate|then)\b` increase indent on a line containing these keywords
+        // `\belse\b((?!--)[^;])*(--.*)?$` the same for `else`, but not if the statement ends in the same line: `a <= b when c else d;`
         // `\b(component|block|process|is|generic|port)\b[^;]*$` only increase indent a line containing these keywords if no `;` follows on the same line.
         "decreaseIndentPattern": "^((?!.*?\\/\\*).*\\*/)?\\s*(elsif|else|end|begin)\\b",
         // `^((?!.*?/\*).*\*/)??` ignore any text in a comment at the start of the line

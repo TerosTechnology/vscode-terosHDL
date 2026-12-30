@@ -149,6 +149,7 @@ export function forceRefresh(rustHDLFilePath: string, veribleLSFilePath: string)
         const ignoreVunit = utils.getConfig(multi_manager).linter.vhdlls.ignoreVunit;
         const vunitPath = utils.getConfig(multi_manager).linter.vhdlls.vunitPath;
         const externalLibraries = utils.getConfig(multi_manager).linter.vhdlls.libraries;
+        const nameCase = utils.getConfig(multi_manager).formatter.standalone.name_case;
 
         const oldPathList = [
             path_lib.join(os.homedir(), '.vhdl_ls.toml'),
@@ -162,7 +163,7 @@ export function forceRefresh(rustHDLFilePath: string, veribleLSFilePath: string)
         }
 
         multi_manager.get_selected_project().save_toml(rustHDLFilePath, hdlVersion, ignoreVunit, vunitPath,
-            externalLibraries);
+            externalLibraries, nameCase);
 
         multi_manager
             .get_selected_project()

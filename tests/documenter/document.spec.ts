@@ -172,4 +172,44 @@ end entity;`, LANGUAGE.VHDL);
         const sv = await get_diagram('module wide(input [`A*2-1:0] a, output b); endmodule', LANGUAGE.SYSTEMVERILOG);
         expect(sv.texts.map(inst => inst.text)).toContain('[`A*2-1:0]');
     });
+
+    describe('Custom section', () => {
+        const BITFIELD = '{ reg: [{ name: "enable", bits: 1 }, { name: "mode", bits: 7 }] }';
+        const FENCE = '```';
+
+        const get_custom_document = async (text: string, output_type: common_documenter.doc_output_type) => {
+            const file = path_lib.join(output_dir, 'registers.md');
+            fs.writeFileSync(file, text);
+            return await get_document(`
+--! @custom_section_begin ${file}
+--! Description
+entity e is port (a : in bit); end entity;`, LANGUAGE.VHDL, output_type);
+        };
+
+        it('has the bitfields and the waveforms in HTML', async () => {
+            const document = await get_custom_document(
+                `# Registers\n\nControl:\n\n${BITFIELD}\n\nWave:\n\n{ signal: [{ name: "clk", wave: "p.." }] }\n\nEnd`,
+                HTML);
+            expect(document.match(/<svg [^>]*class="WaveDrom"/g)).toHaveLength(2);
+            expect(document).toContain('>enable</tspan>');
+            expect(document).not.toContain('{ reg:');
+            expect(document).not.toContain('cholosimeone');
+            expect(document).toMatch(/Control:[^]*>enable<[^]*Wave:[^]*>clk<[^]*End/);
+        });
+
+        it('has the bitfields as images in markdown', async () => {
+            const document = await get_custom_document(`Control:\n\n${BITFIELD}\n\nEnd`, MARKDOWN);
+            const image = (document.match(/!\[alt text\]\((wavedrom_\w+\.svg) "title"\)/) as string[])[1];
+            expect(fs.readFileSync(path_lib.join(output_dir, image)).toString()).toContain('>enable</tspan>');
+            expect(document).not.toContain('{ reg:');
+        });
+
+        it('does not change the rest of the text', async () => {
+            const text = `Text with {}, { a: 1 } and $code\n\n${FENCE}json\n${BITFIELD}\n${FENCE}\n\nEnd {`;
+            expect(await get_custom_document(text, MARKDOWN)).toContain(`\n${text}\n`);
+            const document = await get_custom_document(text, HTML);
+            expect(document).toContain('Text with {}, { a: 1 } and $code');
+            expect(document).not.toContain('class="WaveDrom"');
+        });
+    });
 });

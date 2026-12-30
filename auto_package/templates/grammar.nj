@@ -12,12 +12,14 @@
     {
         "language": "verilog",
         "scopeName": "source.verilog",
-        "path": "./syntaxes/verilog.tmLanguage"
+        "path": "./syntaxes/verilog.tmLanguage",
+        "unbalancedBracketScopes": ["meta.fork-control"]
     },
     {
         "language": "systemverilog",
         "scopeName": "source.systemverilog",
-        "path": "./syntaxes/systemverilog.tmLanguage"
+        "path": "./syntaxes/systemverilog.tmLanguage",
+        "unbalancedBracketScopes": ["meta.fork-control"]
     },
     {
         "language": "tcl",

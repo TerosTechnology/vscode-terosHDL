@@ -7,7 +7,7 @@ keyword_case:
   value: "lowercase"
 
 name_case:
-  description: "Type name case. e.g. boolean, natural, string "
+  description: "Type name case. e.g. boolean, natural, string. The VHDL autocompletion also uses it."
   type: select
   options:
     lowercase: "LowerCase"

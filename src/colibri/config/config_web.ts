@@ -1456,7 +1456,7 @@ body.vscode-high-contrast {
                   
                     <div class="setting-item">
                         <div class="setting-item-label">
-                            Type name case. e.g. boolean, natural, string 
+                            Type name case. e.g. boolean, natural, string. The VHDL autocompletion also uses it.
                             <span class="markConfig" id="mark_formatter-standalone-name_case"></span>
                         </div>
                         <div class="select-container">

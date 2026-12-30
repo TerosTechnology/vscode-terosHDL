@@ -6,9 +6,11 @@ const showWarningMessage = jest.fn();
 const showErrorMessage = jest.fn();
 const registerCommand = jest.fn();
 const executeCommand = jest.fn();
+const stat = jest.fn();
+const vscode_window: { activeTextEditor?: unknown } = {};
 
 jest.mock('vscode', () => ({
-    window: {
+    window: Object.assign(vscode_window, {
         showQuickPick,
         showInputBox,
         showOpenDialog,
@@ -17,9 +19,10 @@ jest.mock('vscode', () => ({
         showErrorMessage,
         createTreeView: jest.fn(() => ({ selection: [], dispose: jest.fn() })),
         registerFileDecorationProvider: jest.fn()
-    },
+    }),
     commands: { registerCommand, executeCommand },
-    workspace: {},
+    workspace: { fs: { stat } },
+    FileType: { File: 1, Directory: 2 },
     Uri: { file: (value: string) => ({ fsPath: value }) },
     TreeItem: class {},
     TreeItemCollapsibleState: { None: 0, Collapsed: 1 },
@@ -153,6 +156,78 @@ describe('Files view', () => {
             jest.spyOn(project, 'getProjectType').mockReturnValue(e_project_type.QUARTUS);
             await addFiles('/tmp/fsm_1.vhd');
             expect(showInformationMessage).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('add from the explorer', () => {
+        const uri = (path: string, scheme = 'file') => ({ fsPath: path, scheme: scheme }) as unknown as vscode.Uri;
+
+        beforeEach(() => {
+            stat.mockImplementation(async (inst: vscode.Uri) => ({ type: inst.fsPath.endsWith('/') ? 2 : 1 }));
+            vscode_window.activeTextEditor = undefined;
+        });
+
+        it('is registered as a command', async () => {
+            const [, callback] = registerCommand.mock.calls.find(([name]) =>
+                name === 'teroshdl.view.source.add_from_explorer') as [string, (...args: unknown[]) => Promise<void>];
+            selectProject();
+            await callback(uri('/tmp/fsm_1.vhd'), [uri('/tmp/fsm_1.vhd')]);
+            expect(getFiles()).toEqual(['/tmp/fsm_1.vhd']);
+        });
+
+        it('adds the file and tells it to the user', async () => {
+            selectProject();
+            await view.addFromExplorer(uri('/tmp/fsm_1.vhd'));
+            expect(getFiles()).toEqual(['/tmp/fsm_1.vhd']);
+            expect(project.get_file()[0].is_manual).toBe(true);
+            expect(showInformationMessage).toHaveBeenCalledWith('Added 1 file to the project fsm_example.');
+        });
+
+        it('adds all the selected files', async () => {
+            selectProject();
+            const files = ['/tmp/a.vhd', '/tmp/b.sv', '/tmp/c.xdc'];
+            await view.addFromExplorer(uri(files[0]), files.map(file => uri(file)));
+            expect(getFiles()).toEqual(files);
+            expect(showInformationMessage).toHaveBeenCalledWith('Added 3 files to the project fsm_example.');
+        });
+
+        it('does not add the same file twice', async () => {
+            selectProject();
+            await view.addFromExplorer(uri('/tmp/fsm_1.vhd'));
+            showInformationMessage.mockClear();
+            await view.addFromExplorer(uri('/tmp/fsm_1.vhd'));
+            expect(getFiles()).toEqual(['/tmp/fsm_1.vhd']);
+            expect(showWarningMessage).toHaveBeenCalledWith('Could not add fsm_1.vhd: The file is duplicated');
+            expect(showInformationMessage).not.toHaveBeenCalled();
+        });
+
+        it('skips the directories of the selection', async () => {
+            selectProject();
+            await view.addFromExplorer(uri('/tmp/a.vhd'), [uri('/tmp/rtl/'), uri('/tmp/a.vhd')]);
+            expect(getFiles()).toEqual(['/tmp/a.vhd']);
+            expect(showWarningMessage).toHaveBeenCalledWith('Cannot add directory: rtl');
+        });
+
+        it('uses the active editor in the command palette', async () => {
+            selectProject();
+            vscode_window.activeTextEditor = { document: { uri: uri('/tmp/active.vhd') } };
+            await view.addFromExplorer();
+            expect(getFiles()).toEqual(['/tmp/active.vhd']);
+        });
+
+        it('warns if there is no file', async () => {
+            selectProject();
+            await view.addFromExplorer();
+            vscode_window.activeTextEditor = { document: { uri: uri('Untitled-1', 'untitled') } };
+            await view.addFromExplorer();
+            expect(getFiles()).toEqual([]);
+            expect(showWarningMessage).toHaveBeenCalledTimes(2);
+            expect(showWarningMessage).toHaveBeenCalledWith('Select a file in the explorer first.');
+        });
+
+        it('offers to add a project if there are no projects', async () => {
+            await view.addFromExplorer(uri('/tmp/fsm_1.vhd'));
+            expect(showWarningMessage).toHaveBeenCalledWith('You need to add a project first.', 'Add project');
         });
     });
 
