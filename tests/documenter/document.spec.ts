@@ -120,4 +120,13 @@ entity e is port (a : in bit); end entity;`, LANGUAGE.VHDL, HTML);
         // The elements inside <use> are not descendants of the svg, the class can't have a prefix
         expect(styles[0]).toContain('}.s1{');
     });
+
+    it('A big waveform has a scroll bar', async () => {
+        const code = `
+--! { signal: [{ name: "Alfa", wave: "x${'2'.repeat(100)}" }] }
+entity e is port (a : in bit); end entity;`;
+        expect(await get_document(code, LANGUAGE.VHDL, HTML)).toMatch(
+            /<span style="display:block;overflow-x:auto"><svg [^>]*class="WaveDrom"[^]*<\/svg><\/span>/);
+        expect(await get_document(code, LANGUAGE.VHDL, MARKDOWN)).not.toContain('<span');
+    });
 });
