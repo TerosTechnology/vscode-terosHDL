@@ -92,4 +92,40 @@ describe('Verilog state machines', () => {
             "3'd4": ["3'd3"],
         }]);
     });
+
+    it('Conditional operator', async () => {
+        expect(await get_fsm(`
+        always_comb
+            case (state)
+                A: next = go ? B : A;
+                B: next = (count[3:0] == 2) ? C : stop ? A : state;
+                C: if (x) next = (y ? A : B); else next = pkg::D;
+            endcase`)).toEqual([{
+            A: ['B (go)', 'A (not (go))'],
+            B: [
+                'C ((count[3:0] == 2))',
+                'A (not ((count[3:0] == 2)) and stop)',
+                'B (not ((count[3:0] == 2)) and not (stop))'
+            ],
+            C: ['A (y and x)', 'B (not (y) and x)', 'pkg::D (not (x))'],
+            'pkg::D': [],
+        }]);
+    });
+
+    it('The state does not change', async () => {
+        expect(await get_fsm(`
+        always @(posedge clk)
+            case (state)
+                A: if (go) state <= B; else state <= state;
+                B: state <= stop ? A : state;
+            endcase`)).toEqual([{ A: ['B (go)', 'A (not (go))'], B: ['A (stop)', 'B (not (stop))'] }]);
+    });
+
+    it('A state machine that can not be drawn', async () => {
+        expect(await get_fsm(`
+        always @(posedge clk)
+            case (state)
+                A: state <= {go, 1'b1};
+            endcase`)).toEqual([]);
+    });
 });
