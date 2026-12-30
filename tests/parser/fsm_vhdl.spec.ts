@@ -112,4 +112,47 @@ describe('VHDL state machines', () => {
             case_expected
         ]);
     });
+
+    it('State in a record with variables', async () => {
+        // Two process style: r is the register and v is the next value
+        expect(await get_fsm(`${entity}
+architecture rtl of state_machine is
+  type state_type is (Idle_s, Data_s, Last_s);
+  type record_t is record
+    Fsm : state_type;
+    Count : integer;
+  end record;
+  signal r, r_next : record_t;
+begin
+  p_comb : process (all) is
+    variable v : record_t;
+  begin
+    v := r;
+    case r.Fsm is
+      when Idle_s =>
+        v.Count := 0;
+        if input = "01" then
+          v.Fsm := Data_s;
+        end if;
+      when Data_s =>
+        v.Count := v.Count + 1;
+        case input is
+          when "00" => v.Fsm := Last_s;
+          when others => null;
+        end case;
+      when Last_s => v.Fsm := Idle_s;
+      when others => null;
+    end case;
+    case r.Count is
+      when 0 => v.Count := 3 + r.Count;
+      when others => null;
+    end case;
+    r_next <= v;
+  end process;
+end rtl;`)).toEqual([{
+            Idle_s: ['Data_s (input = "01")'],
+            Data_s: ['Last_s (input = "00")'],
+            Last_s: ['Idle_s'],
+        }]);
+    });
 });
