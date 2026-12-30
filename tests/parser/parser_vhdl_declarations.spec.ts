@@ -118,4 +118,28 @@ architecture rtl of FIRST is signal a : bit; begin end;`, '!');
         expect(element.name).toBe('first');
         expect(element.get_signal_array().map((inst: any) => inst.info.name)).toEqual(['a']);
     });
+
+    it('VHDL-2008 generics', async () => {
+        const element = await parser.get_all(`
+entity e is
+  generic (
+    type data_t; --! my type
+    --! my function
+    pure function f(a : data_t;
+      b : integer) return boolean is <>;
+    procedure p(x : integer); --! my procedure
+    package pk is new work.pkg generic map (<>);
+    W : integer := 3 --! width
+  );
+end entity;`, '!');
+        expect(get_descriptions(element.get_generic_array())).toEqual([
+            ['data_t', 'my type'], ['f', 'my function'], ['p', 'my procedure'], ['pk', ''], ['W', 'width']]);
+        expect(element.get_generic_array().map((inst: any) => [inst.type, inst.subtype])).toEqual([
+            ['type', 'type data_t'],
+            ['function', 'pure function f(a : data_t; b : integer) return boolean is <>'],
+            ['procedure', 'procedure p(x : integer)'],
+            ['package', 'package pk is new work.pkg generic map (<>)'],
+            ['integer', ''],
+        ]);
+    });
 });

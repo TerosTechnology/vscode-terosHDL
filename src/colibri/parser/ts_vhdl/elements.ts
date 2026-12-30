@@ -359,6 +359,13 @@ export function get_generics_or_ports(p: any, comment_symbol: string): common_hd
             }
             comments = '';
         }
+        else if (VHDL_2008_GENERICS[cursor.nodeType] !== undefined) {
+            const element = get_vhdl_2008_generic(cursor.currentNode());
+            element.info.description = comments.trimStart();
+            element.over_comment = comments.trimStart();
+            elements_array.push(element);
+            comments = '';
+        }
         else if (cursor.nodeType === 'comment') {
             let txt_comment = get_comment_text(cursor.nodeText);
             const comment_line = cursor.startPosition.row;
@@ -392,6 +399,35 @@ export function get_generics_or_ports(p: any, comment_symbol: string): common_hd
         }
     } while (cursor.gotoNextSibling() === true && break_p === false);
     return elements_array;
+}
+
+// Generics that are not constants
+const VHDL_2008_GENERICS: { [node_type: string]: string } = {
+    'type_interface_declaration': 'type',
+    'function_interface_declaration': 'function',
+    'procedure_interface_declaration': 'procedure',
+    'package_interface_declaration': 'package'
+};
+
+/** The type is the kind of generic and the subtype is the complete declaration */
+function get_vhdl_2008_generic(p: any): common_hdl.Port_hdl {
+    return {
+        hdl_element_type: common_hdl.TYPE_HDL_ELEMENT.PORT,
+        info: {
+            position: {
+                line: p.endPosition.row,
+                column: 0
+            },
+            name: utils_hdl.get_identifier_of_list(p)[0] || '',
+            description: ""
+        },
+        type: VHDL_2008_GENERICS[p.type],
+        subtype: p.text.replace(/--[^\n]*/g, ' ').replace(/\s+/g, ' ').trim(),
+        inline_comment: "",
+        over_comment: "",
+        direction: "",
+        default_value: ""
+    };
 }
 
 function get_port_generic_element(p: any): common_hdl.Port_hdl[] {

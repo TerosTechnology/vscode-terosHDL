@@ -37,10 +37,10 @@ export const hdl_element_component =
 {{ indent[1] }}generic (
 {% endif -%}
 {% if loop.last -%}
-{{ indent[2] }}{{generic_inst['info']['name']}} : {{generic_inst['type']}}
+{{ indent[2] }}{{ generic_inst['subtype'] or (generic_inst['info']['name'] + ' : ' + generic_inst['type']) }}
 {{ indent[1] }});
 {% else -%}
-{{ indent[2] }}{{generic_inst['info']['name']}} : {{generic_inst['type']}};
+{{ indent[2] }}{{ generic_inst['subtype'] or (generic_inst['info']['name'] + ' : ' + generic_inst['type']) }};
 {% endif -%}
 {% endfor -%}
 {{ indent[1] }}port (
@@ -102,7 +102,7 @@ export const hdl_element_instance =
 {% endif -%}`;
 
 export const hdl_element_signal =
-`{% for element in generic -%}
+`{% for element in generic_constant -%}
 {% if element['default_value'] != "" -%}
 {{ indent[1] }}constant {{element['info']['name']}} : {{element['type']}} := {{element['default_value']|safe}};
 {% else -%}
@@ -127,7 +127,7 @@ architecture bench of {{ name }}_tb is
 {{ indent[1] }}-- Clock period
 {{ indent[1] }}constant clk_period : time := 5 ns;
 {{ indent[1] }}-- Generics
-{% for element in generic -%}
+{% for element in generic_constant -%}
 {% if element['default_value'] != "" -%}
 {{ indent[1] }}constant {{element['info']['name']}} : {{element['type']}} := {{element['default_value']|safe}};
 {% else -%}
@@ -168,7 +168,7 @@ architecture bench of {{ name }}_tb is
 {{ indent[1] }}-- Clock period
 {{ indent[1] }}constant clk_period : time := 5 ns;
 {{ indent[1] }}-- Generics
-{% for element in generic -%}
+{% for element in generic_constant -%}
 {% if element['default_value'] != "" -%}
 {{ indent[1] }}constant {{element['info']['name']}} : {{element['type']}} := {{element['default_value']|safe}};
 {% else -%}
