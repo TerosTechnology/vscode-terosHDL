@@ -937,6 +937,20 @@ describe('project_manager', () => {
         expect(project_manager.get_toplevel_path()).toStrictEqual(["path2"]);
     });
 
+    test('a project without top level is restored without top level', async () => {
+        const buildDirectory = fs.mkdtempSync(paht_lib.join(os.tmpdir(), 'teroshdl-toplevel-'));
+        const saved = project_manager.get_edam_json();
+        const restored = await Project_manager.fromJson(
+            saved, paht_lib.join(buildDirectory, 'config.json'), new ProjectEmitter(), buildDirectory
+        );
+        try {
+            expect(restored.get_toplevel_path()).toStrictEqual([]);
+        } finally {
+            await restored['watchers']['watcher_manager'].close();
+            fs.rmSync(buildDirectory, { recursive: true, force: true });
+        }
+    });
+
     test('delete_toplevel_path', () => {
         project_manager.add_toplevel_path("path1");
         project_manager.delete_toplevel_path("path1");
