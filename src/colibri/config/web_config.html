@@ -4862,6 +4862,7 @@ body.vscode-high-contrast {
                             <select class="setting-select-box" id="tools-yosys-synthesis_target">
                                       <option value='ice40'>iCE40 (Lattice)</option>
                                       <option value='ecp5'>ECP5 (Lattice)</option>
+                                      <option value='gowin'>Gowin</option>
                             </select>
                         </div>
                     </div>
@@ -5287,6 +5288,141 @@ body.vscode-high-contrast {
                             <label class="setting-checkbox-label" for="tools-yosys-ecp5_no_rw_check">
                                 Mark all read ports as return don't-care on collision:
                                 <span class="markConfig" id="mark_tools-yosys-ecp5_no_rw_check"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <hr class="setting-divider">
+                    <div class="setting-divider-title">Synthesis: Gowin</div>
+                    <hr class="setting-divider">
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            Gowin device family (GW1N also covers GW1NR, GW1NZ and GW1NS):
+                            <span class="markConfig" id="mark_tools-yosys-gowin_device_family"></span>
+                        </div>
+                        <div class="select-container">
+                            <select class="setting-select-box" id="tools-yosys-gowin_device_family">
+                                      <option value='gw1n'>GW1N (LittleBee)</option>
+                                      <option value='gw2a'>GW2A (Arora)</option>
+                                      <option value='gw5a'>GW5A (Arora V)</option>
+                            </select>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            Top module (leave empty to auto-detect):
+                            <span class="markConfig" id="mark_tools-yosys-gowin_top_module"></span>
+                        </div>
+                            <input class="setting-input-box" id="tools-yosys-gowin_top_module" value="">
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            Output JSON file path (leave empty to skip):
+                            <span class="markConfig" id="mark_tools-yosys-gowin_output_json"></span>
+                        </div>
+                            <input class="setting-input-box" id="tools-yosys-gowin_output_json" value="">
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            Output Verilog netlist file path (leave empty to skip):
+                            <span class="markConfig" id="mark_tools-yosys-gowin_output_vout"></span>
+                        </div>
+                            <input class="setting-input-box" id="tools-yosys-gowin_output_vout" value="">
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_noflatten">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_noflatten">
+                                Do not flatten design before synthesis:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_noflatten"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_nodffe">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_nodffe">
+                                Do not use flipflops with CE:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_nodffe"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_nobram">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_nobram">
+                                Do not use block RAM cells:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_nobram"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_nolutram">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_nolutram">
+                                Do not use distributed RAM cells:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_nolutram"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_nowidelut">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_nowidelut">
+                                Do not use muxes for LUTs larger than LUT4s:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_nowidelut"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_noalu">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_noalu">
+                                Do not use ALU cells:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_noalu"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_noiopads">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_noiopads">
+                                Do not insert IO buffers at top level ports:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_noiopads"></span>
+                            </label>
+                        </div>
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-checkbox">
+                            <input type="checkbox" id="tools-yosys-gowin_no_rw_check">
+                            <label class="setting-checkbox-label" for="tools-yosys-gowin_no_rw_check">
+                                Mark all read ports as return don't-care on collision:
+                                <span class="markConfig" id="mark_tools-yosys-gowin_no_rw_check"></span>
                             </label>
                         </div>
                     </div>
@@ -7681,6 +7817,31 @@ body.vscode-high-contrast {
     config["tools"]["yosys"]["ecp5_nodsp"] = element_value
     element_value = document.getElementById("tools-yosys-ecp5_no_rw_check").checked;
     config["tools"]["yosys"]["ecp5_no_rw_check"] = element_value
+    config["tools"]["yosys"]["section_synthesis_gowin"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_device_family").value;
+    config["tools"]["yosys"]["gowin_device_family"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_top_module").value;
+    config["tools"]["yosys"]["gowin_top_module"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_output_json").value;
+    config["tools"]["yosys"]["gowin_output_json"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_output_vout").value;
+    config["tools"]["yosys"]["gowin_output_vout"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_noflatten").checked;
+    config["tools"]["yosys"]["gowin_noflatten"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_nodffe").checked;
+    config["tools"]["yosys"]["gowin_nodffe"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_nobram").checked;
+    config["tools"]["yosys"]["gowin_nobram"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_nolutram").checked;
+    config["tools"]["yosys"]["gowin_nolutram"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_nowidelut").checked;
+    config["tools"]["yosys"]["gowin_nowidelut"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_noalu").checked;
+    config["tools"]["yosys"]["gowin_noalu"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_noiopads").checked;
+    config["tools"]["yosys"]["gowin_noiopads"] = element_value
+    element_value = document.getElementById("tools-yosys-gowin_no_rw_check").checked;
+    config["tools"]["yosys"]["gowin_no_rw_check"] = element_value
     config["tools"]["yosys"]["section_debug"] = element_value
     element_value = document.getElementById("tools-yosys-verbose").checked;
     config["tools"]["yosys"]["verbose"] = element_value
@@ -8888,6 +9049,42 @@ body.vscode-high-contrast {
     }
     if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["ecp5_no_rw_check"] !== undefined) {
         document.getElementById("tools-yosys-ecp5_no_rw_check").checked = config["tools"]["yosys"]["ecp5_no_rw_check"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_device_family"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_device_family").value = config["tools"]["yosys"]["gowin_device_family"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_top_module"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_top_module").value = config["tools"]["yosys"]["gowin_top_module"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_output_json"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_output_json").value = config["tools"]["yosys"]["gowin_output_json"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_output_vout"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_output_vout").value = config["tools"]["yosys"]["gowin_output_vout"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_noflatten"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_noflatten").checked = config["tools"]["yosys"]["gowin_noflatten"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nodffe"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_nodffe").checked = config["tools"]["yosys"]["gowin_nodffe"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nobram"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_nobram").checked = config["tools"]["yosys"]["gowin_nobram"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nolutram"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_nolutram").checked = config["tools"]["yosys"]["gowin_nolutram"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nowidelut"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_nowidelut").checked = config["tools"]["yosys"]["gowin_nowidelut"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_noalu"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_noalu").checked = config["tools"]["yosys"]["gowin_noalu"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_noiopads"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_noiopads").checked = config["tools"]["yosys"]["gowin_noiopads"];
+    }
+    if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_no_rw_check"] !== undefined) {
+        document.getElementById("tools-yosys-gowin_no_rw_check").checked = config["tools"]["yosys"]["gowin_no_rw_check"];
     }
     if (config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["verbose"] !== undefined) {
         document.getElementById("tools-yosys-verbose").checked = config["tools"]["yosys"]["verbose"];
@@ -10811,6 +11008,66 @@ body.vscode-high-contrast {
       mark = MODIFIEDMSG;
     }
     document.getElementById("mark_tools-yosys-ecp5_no_rw_check").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_device_family"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_device_family").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_top_module"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_top_module").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_output_json"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_output_json").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_output_vout"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_output_vout").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_noflatten"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_noflatten").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nodffe"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_nodffe").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nobram"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_nobram").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nolutram"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_nolutram").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_nowidelut"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_nowidelut").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_noalu"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_noalu").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_noiopads"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_noiopads").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["gowin_no_rw_check"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-yosys-gowin_no_rw_check").innerHTML = mark;
     mark = "";
     if (projectName !== undefined && config["tools"] && config["tools"]["yosys"] && config["tools"]["yosys"]["verbose"] !== undefined) {
       mark = MODIFIEDMSG;

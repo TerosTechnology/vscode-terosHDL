@@ -213,6 +213,8 @@ export function buildSynthesisCommands(
         commands.push(...buildIce40SynthesisCommands(config, topModule));
     } else if (target === e_tools_yosys_synthesis_target.ecp5) {
         commands.push(...buildEcp5SynthesisCommands(config, topModule));
+    } else if (target === e_tools_yosys_synthesis_target.gowin) {
+        commands.push(...buildGowinSynthesisCommands(config, topModule));
     }
 
     return commands;
@@ -323,6 +325,50 @@ export function buildEcp5SynthesisCommands(
     if (config.ecp5_no_rw_check) { args.push('-no-rw-check'); }
 
     return [`synth_ecp5 ${args.join(' ')}`];
+}
+
+/**
+ * Build Gowin synthesis commands
+ * @param config Yosys configuration
+ * @param topModule Top module name
+ * @returns Array of Yosys script commands
+ */
+export function buildGowinSynthesisCommands(
+    config: e_tools_yosys,
+    topModule: string
+): string[] {
+    const args: string[] = [];
+
+    // Device family
+    if (config.gowin_device_family) {
+        args.push(`-family ${config.gowin_device_family}`);
+    }
+
+    // Top module (use provided if config doesn't specify)
+    const top = config.gowin_top_module || topModule;
+    if (top) {
+        args.push(`-top ${top}`);
+    }
+
+    // Output files
+    if (config.gowin_output_json && config.gowin_output_json.trim() !== '') {
+        args.push(`-json ${config.gowin_output_json}`);
+    }
+    if (config.gowin_output_vout && config.gowin_output_vout.trim() !== '') {
+        args.push(`-vout ${config.gowin_output_vout}`);
+    }
+
+    // Boolean options
+    if (config.gowin_noflatten) { args.push('-noflatten'); }
+    if (config.gowin_nodffe) { args.push('-nodffe'); }
+    if (config.gowin_nobram) { args.push('-nobram'); }
+    if (config.gowin_nolutram) { args.push('-nolutram'); }
+    if (config.gowin_nowidelut) { args.push('-nowidelut'); }
+    if (config.gowin_noalu) { args.push('-noalu'); }
+    if (config.gowin_noiopads) { args.push('-noiopads'); }
+    if (config.gowin_no_rw_check) { args.push('-no-rw-check'); }
+
+    return [`synth_gowin ${args.join(' ')}`];
 }
 
 /**

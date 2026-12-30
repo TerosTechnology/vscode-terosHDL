@@ -25,6 +25,7 @@ import {
     buildSynthesisCommands,
     buildIce40SynthesisCommands,
     buildEcp5SynthesisCommands,
+    buildGowinSynthesisCommands,
     YosysCommandType,
     YosysCommandArgs
 } from '../../../../src/colibri/project_manager/tool/yosys/commandBuilder';
@@ -33,6 +34,7 @@ import {
     e_tools_yosys_debug_level,
     e_tools_yosys_synthesis_target,
     e_tools_yosys_ice40_device,
+    e_tools_yosys_gowin_device_family,
     get_default_config
 } from '../../../../src/colibri/config/config_declaration';
 
@@ -361,6 +363,35 @@ describe('Yosys Command Builder', (): void => {
             const synthCommand: string | undefined = result.find((cmd: string): boolean => cmd.includes('synth_ecp5'));
             expect(synthCommand).toContain('-nowidelut');
             expect(synthCommand).toContain('-noabc9');
+        });
+    });
+
+    describe('buildGowinSynthesisCommands', (): void => {
+        it('is used for the gowin target', (): void => {
+            mockConfig.synthesis_target = e_tools_yosys_synthesis_target.gowin;
+
+            expect(buildSynthesisCommands(mockConfig, 'top')).toEqual(['synth_gowin -family gw1n -top top']);
+        });
+
+        it('prefers the configured top module and adds the outputs', (): void => {
+            mockConfig.gowin_device_family = e_tools_yosys_gowin_device_family.gw2a;
+            mockConfig.gowin_top_module = 'other_top';
+            mockConfig.gowin_output_json = 'synth_out.json';
+            mockConfig.gowin_output_vout = 'netlist.v';
+
+            expect(buildGowinSynthesisCommands(mockConfig, 'top')).toEqual([
+                'synth_gowin -family gw2a -top other_top -json synth_out.json -vout netlist.v'
+            ]);
+        });
+
+        it('adds the boolean flags', (): void => {
+            mockConfig.gowin_nobram = true;
+            mockConfig.gowin_noalu = true;
+            mockConfig.gowin_no_rw_check = true;
+
+            expect(buildGowinSynthesisCommands(mockConfig, 'top')).toEqual([
+                'synth_gowin -family gw1n -top top -nobram -noalu -no-rw-check'
+            ]);
         });
     });
 

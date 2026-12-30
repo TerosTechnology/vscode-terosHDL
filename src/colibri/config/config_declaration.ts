@@ -594,6 +594,18 @@ export type e_tools_yosys = {
     ecp5_iopad : boolean,
     ecp5_nodsp : boolean,
     ecp5_no_rw_check : boolean,
+    gowin_device_family : e_tools_yosys_gowin_device_family,
+    gowin_top_module : string,
+    gowin_output_json : string,
+    gowin_output_vout : string,
+    gowin_noflatten : boolean,
+    gowin_nodffe : boolean,
+    gowin_nobram : boolean,
+    gowin_nolutram : boolean,
+    gowin_nowidelut : boolean,
+    gowin_noalu : boolean,
+    gowin_noiopads : boolean,
+    gowin_no_rw_check : boolean,
     verbose : boolean,
     debug_level : e_tools_yosys_debug_level,
     log_file : string,
@@ -616,7 +628,7 @@ export type e_tools_openfpga = {
 export type e_tools_openfpgaloader = {
     installation_path : string,
 };
-
+    
 export type e_tools_activehdl = {
     installation_path : string,
 };
@@ -1045,11 +1057,17 @@ export enum e_tools_vunit_runpy_mode {
 export enum e_tools_yosys_synthesis_target {
     ice40 = "ice40",
     ecp5 = "ecp5",
+    gowin = "gowin",
 }
 export enum e_tools_yosys_ice40_device {
     hx = "hx",
     lp = "lp",
     u = "u",
+}
+export enum e_tools_yosys_gowin_device_family {
+    gw1n = "gw1n",
+    gw2a = "gw2a",
+    gw5a = "gw5a",
 }
 export enum e_tools_yosys_debug_level {
     none = "none",
@@ -1613,6 +1631,18 @@ export function get_default_config(): e_config {
                 ecp5_iopad : false,
                 ecp5_nodsp : false,
                 ecp5_no_rw_check : false,
+                gowin_device_family : e_tools_yosys_gowin_device_family.gw1n,
+                gowin_top_module : "",
+                gowin_output_json : "",
+                gowin_output_vout : "",
+                gowin_noflatten : false,
+                gowin_nodffe : false,
+                gowin_nobram : false,
+                gowin_nolutram : false,
+                gowin_nowidelut : false,
+                gowin_noalu : false,
+                gowin_noiopads : false,
+                gowin_no_rw_check : false,
                 verbose : false,
                 debug_level : e_tools_yosys_debug_level.none,
                 log_file : "",
@@ -5325,6 +5355,9 @@ export function get_config_from_json(json_config: any): e_config {
     if ( current_value_308 === "ecp5"){
         default_config['tools']['yosys']['synthesis_target'] = e_tools_yosys_synthesis_target.ecp5;
     }
+    if ( current_value_308 === "gowin"){
+        default_config['tools']['yosys']['synthesis_target'] = e_tools_yosys_synthesis_target.gowin;
+    }
             
     // tools -> yosys -> ice40_device
     let current_value_309 = undefined;
@@ -5722,748 +5755,874 @@ export function get_config_from_json(json_config: any): e_config {
         default_config['tools']['yosys']['ecp5_no_rw_check'] = current_value_347;
     }
             
-    // tools -> yosys -> verbose
+    // tools -> yosys -> gowin_device_family
     let current_value_348 = undefined;
     try {
-        current_value_348 = json_config['tools']['yosys']['verbose'];
+        current_value_348 = json_config['tools']['yosys']['gowin_device_family'];
     }
     catch(e){}
-    if (current_value_348 === true || current_value_348 === false){
-        default_config['tools']['yosys']['verbose'] = current_value_348;
+    if ( current_value_348 === "gw1n"){
+        default_config['tools']['yosys']['gowin_device_family'] = e_tools_yosys_gowin_device_family.gw1n;
+    }
+    if ( current_value_348 === "gw2a"){
+        default_config['tools']['yosys']['gowin_device_family'] = e_tools_yosys_gowin_device_family.gw2a;
+    }
+    if ( current_value_348 === "gw5a"){
+        default_config['tools']['yosys']['gowin_device_family'] = e_tools_yosys_gowin_device_family.gw5a;
+    }
+            
+    // tools -> yosys -> gowin_top_module
+    let current_value_349 = undefined;
+    try {
+        current_value_349 = json_config['tools']['yosys']['gowin_top_module'];
+    }
+    catch(e){}
+    if (typeof current_value_349 === 'string'){
+        default_config['tools']['yosys']['gowin_top_module'] = current_value_349;
+    }
+            
+    // tools -> yosys -> gowin_output_json
+    let current_value_350 = undefined;
+    try {
+        current_value_350 = json_config['tools']['yosys']['gowin_output_json'];
+    }
+    catch(e){}
+    if (typeof current_value_350 === 'string'){
+        default_config['tools']['yosys']['gowin_output_json'] = current_value_350;
+    }
+            
+    // tools -> yosys -> gowin_output_vout
+    let current_value_351 = undefined;
+    try {
+        current_value_351 = json_config['tools']['yosys']['gowin_output_vout'];
+    }
+    catch(e){}
+    if (typeof current_value_351 === 'string'){
+        default_config['tools']['yosys']['gowin_output_vout'] = current_value_351;
+    }
+            
+    // tools -> yosys -> gowin_noflatten
+    let current_value_352 = undefined;
+    try {
+        current_value_352 = json_config['tools']['yosys']['gowin_noflatten'];
+    }
+    catch(e){}
+    if (current_value_352 === true || current_value_352 === false){
+        default_config['tools']['yosys']['gowin_noflatten'] = current_value_352;
+    }
+            
+    // tools -> yosys -> gowin_nodffe
+    let current_value_353 = undefined;
+    try {
+        current_value_353 = json_config['tools']['yosys']['gowin_nodffe'];
+    }
+    catch(e){}
+    if (current_value_353 === true || current_value_353 === false){
+        default_config['tools']['yosys']['gowin_nodffe'] = current_value_353;
+    }
+            
+    // tools -> yosys -> gowin_nobram
+    let current_value_354 = undefined;
+    try {
+        current_value_354 = json_config['tools']['yosys']['gowin_nobram'];
+    }
+    catch(e){}
+    if (current_value_354 === true || current_value_354 === false){
+        default_config['tools']['yosys']['gowin_nobram'] = current_value_354;
+    }
+            
+    // tools -> yosys -> gowin_nolutram
+    let current_value_355 = undefined;
+    try {
+        current_value_355 = json_config['tools']['yosys']['gowin_nolutram'];
+    }
+    catch(e){}
+    if (current_value_355 === true || current_value_355 === false){
+        default_config['tools']['yosys']['gowin_nolutram'] = current_value_355;
+    }
+            
+    // tools -> yosys -> gowin_nowidelut
+    let current_value_356 = undefined;
+    try {
+        current_value_356 = json_config['tools']['yosys']['gowin_nowidelut'];
+    }
+    catch(e){}
+    if (current_value_356 === true || current_value_356 === false){
+        default_config['tools']['yosys']['gowin_nowidelut'] = current_value_356;
+    }
+            
+    // tools -> yosys -> gowin_noalu
+    let current_value_357 = undefined;
+    try {
+        current_value_357 = json_config['tools']['yosys']['gowin_noalu'];
+    }
+    catch(e){}
+    if (current_value_357 === true || current_value_357 === false){
+        default_config['tools']['yosys']['gowin_noalu'] = current_value_357;
+    }
+            
+    // tools -> yosys -> gowin_noiopads
+    let current_value_358 = undefined;
+    try {
+        current_value_358 = json_config['tools']['yosys']['gowin_noiopads'];
+    }
+    catch(e){}
+    if (current_value_358 === true || current_value_358 === false){
+        default_config['tools']['yosys']['gowin_noiopads'] = current_value_358;
+    }
+            
+    // tools -> yosys -> gowin_no_rw_check
+    let current_value_359 = undefined;
+    try {
+        current_value_359 = json_config['tools']['yosys']['gowin_no_rw_check'];
+    }
+    catch(e){}
+    if (current_value_359 === true || current_value_359 === false){
+        default_config['tools']['yosys']['gowin_no_rw_check'] = current_value_359;
+    }
+            
+    // tools -> yosys -> verbose
+    let current_value_360 = undefined;
+    try {
+        current_value_360 = json_config['tools']['yosys']['verbose'];
+    }
+    catch(e){}
+    if (current_value_360 === true || current_value_360 === false){
+        default_config['tools']['yosys']['verbose'] = current_value_360;
     }
             
     // tools -> yosys -> debug_level
-    let current_value_349 = undefined;
+    let current_value_361 = undefined;
     try {
-        current_value_349 = json_config['tools']['yosys']['debug_level'];
+        current_value_361 = json_config['tools']['yosys']['debug_level'];
     }
     catch(e){}
-    if ( current_value_349 === "none"){
+    if ( current_value_361 === "none"){
         default_config['tools']['yosys']['debug_level'] = e_tools_yosys_debug_level.none;
     }
-    if ( current_value_349 === "basic"){
+    if ( current_value_361 === "basic"){
         default_config['tools']['yosys']['debug_level'] = e_tools_yosys_debug_level.basic;
     }
-    if ( current_value_349 === "detailed"){
+    if ( current_value_361 === "detailed"){
         default_config['tools']['yosys']['debug_level'] = e_tools_yosys_debug_level.detailed;
     }
-    if ( current_value_349 === "verbose"){
+    if ( current_value_361 === "verbose"){
         default_config['tools']['yosys']['debug_level'] = e_tools_yosys_debug_level.verbose;
     }
             
     // tools -> yosys -> log_file
-    let current_value_350 = undefined;
-    try {
-        current_value_350 = json_config['tools']['yosys']['log_file'];
-    }
-    catch(e){}
-    if (typeof current_value_350 === 'string'){
-        default_config['tools']['yosys']['log_file'] = current_value_350;
-    }
-            
-    // tools -> yosys -> custom_load_commands
-    let current_value_351 = undefined;
-    try {
-        current_value_351 = json_config['tools']['yosys']['custom_load_commands'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_351)){
-        default_config['tools']['yosys']['custom_load_commands'] = current_value_351;
-    }
-            
-    // tools -> yosys -> custom_analyze_commands
-    let current_value_352 = undefined;
-    try {
-        current_value_352 = json_config['tools']['yosys']['custom_analyze_commands'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_352)){
-        default_config['tools']['yosys']['custom_analyze_commands'] = current_value_352;
-    }
-            
-    // tools -> yosys -> custom_elaborate_commands
-    let current_value_353 = undefined;
-    try {
-        current_value_353 = json_config['tools']['yosys']['custom_elaborate_commands'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_353)){
-        default_config['tools']['yosys']['custom_elaborate_commands'] = current_value_353;
-    }
-            
-    // tools -> yosys -> extra_flags
-    let current_value_354 = undefined;
-    try {
-        current_value_354 = json_config['tools']['yosys']['extra_flags'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_354)){
-        default_config['tools']['yosys']['extra_flags'] = current_value_354;
-    }
-            
-    // tools -> yosys -> check_enabled
-    let current_value_355 = undefined;
-    try {
-        current_value_355 = json_config['tools']['yosys']['check_enabled'];
-    }
-    catch(e){}
-    if (current_value_355 === true || current_value_355 === false){
-        default_config['tools']['yosys']['check_enabled'] = current_value_355;
-    }
-            
-    // tools -> yosys -> check_options
-    let current_value_356 = undefined;
-    try {
-        current_value_356 = json_config['tools']['yosys']['check_options'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_356)){
-        default_config['tools']['yosys']['check_options'] = current_value_356;
-    }
-            
-    // tools -> yosys -> stat_enabled
-    let current_value_357 = undefined;
-    try {
-        current_value_357 = json_config['tools']['yosys']['stat_enabled'];
-    }
-    catch(e){}
-    if (current_value_357 === true || current_value_357 === false){
-        default_config['tools']['yosys']['stat_enabled'] = current_value_357;
-    }
-            
-    // tools -> yosys -> stat_options
-    let current_value_358 = undefined;
-    try {
-        current_value_358 = json_config['tools']['yosys']['stat_options'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_358)){
-        default_config['tools']['yosys']['stat_options'] = current_value_358;
-    }
-            
-    // tools -> openfpga -> installation_path
-    let current_value_359 = undefined;
-    try {
-        current_value_359 = json_config['tools']['openfpga']['installation_path'];
-    }
-    catch(e){}
-    if (typeof current_value_359 === 'string'){
-        default_config['tools']['openfpga']['installation_path'] = current_value_359;
-    }
-            
-    // tools -> openfpga -> arch
-    let current_value_360 = undefined;
-    try {
-        current_value_360 = json_config['tools']['openfpga']['arch'];
-    }
-    catch(e){}
-    if (typeof current_value_360 === 'string'){
-        default_config['tools']['openfpga']['arch'] = current_value_360;
-    }
-            
-    // tools -> openfpga -> task_options
-    let current_value_361 = undefined;
-    try {
-        current_value_361 = json_config['tools']['openfpga']['task_options'];
-    }
-    catch(e){}
-    if (Array.isArray(current_value_361)){
-        default_config['tools']['openfpga']['task_options'] = current_value_361;
-    }
-            
-    // tools -> openfpgaloader -> installation_path
     let current_value_362 = undefined;
     try {
-        current_value_362 = json_config['tools']['openfpgaloader']['installation_path'];
+        current_value_362 = json_config['tools']['yosys']['log_file'];
     }
     catch(e){}
     if (typeof current_value_362 === 'string'){
-        default_config['tools']['openfpgaloader']['installation_path'] = current_value_362;
+        default_config['tools']['yosys']['log_file'] = current_value_362;
+    }
+            
+    // tools -> yosys -> custom_load_commands
+    let current_value_363 = undefined;
+    try {
+        current_value_363 = json_config['tools']['yosys']['custom_load_commands'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_363)){
+        default_config['tools']['yosys']['custom_load_commands'] = current_value_363;
+    }
+            
+    // tools -> yosys -> custom_analyze_commands
+    let current_value_364 = undefined;
+    try {
+        current_value_364 = json_config['tools']['yosys']['custom_analyze_commands'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_364)){
+        default_config['tools']['yosys']['custom_analyze_commands'] = current_value_364;
+    }
+            
+    // tools -> yosys -> custom_elaborate_commands
+    let current_value_365 = undefined;
+    try {
+        current_value_365 = json_config['tools']['yosys']['custom_elaborate_commands'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_365)){
+        default_config['tools']['yosys']['custom_elaborate_commands'] = current_value_365;
+    }
+            
+    // tools -> yosys -> extra_flags
+    let current_value_366 = undefined;
+    try {
+        current_value_366 = json_config['tools']['yosys']['extra_flags'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_366)){
+        default_config['tools']['yosys']['extra_flags'] = current_value_366;
+    }
+            
+    // tools -> yosys -> check_enabled
+    let current_value_367 = undefined;
+    try {
+        current_value_367 = json_config['tools']['yosys']['check_enabled'];
+    }
+    catch(e){}
+    if (current_value_367 === true || current_value_367 === false){
+        default_config['tools']['yosys']['check_enabled'] = current_value_367;
+    }
+            
+    // tools -> yosys -> check_options
+    let current_value_368 = undefined;
+    try {
+        current_value_368 = json_config['tools']['yosys']['check_options'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_368)){
+        default_config['tools']['yosys']['check_options'] = current_value_368;
+    }
+            
+    // tools -> yosys -> stat_enabled
+    let current_value_369 = undefined;
+    try {
+        current_value_369 = json_config['tools']['yosys']['stat_enabled'];
+    }
+    catch(e){}
+    if (current_value_369 === true || current_value_369 === false){
+        default_config['tools']['yosys']['stat_enabled'] = current_value_369;
+    }
+            
+    // tools -> yosys -> stat_options
+    let current_value_370 = undefined;
+    try {
+        current_value_370 = json_config['tools']['yosys']['stat_options'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_370)){
+        default_config['tools']['yosys']['stat_options'] = current_value_370;
+    }
+            
+    // tools -> openfpga -> installation_path
+    let current_value_371 = undefined;
+    try {
+        current_value_371 = json_config['tools']['openfpga']['installation_path'];
+    }
+    catch(e){}
+    if (typeof current_value_371 === 'string'){
+        default_config['tools']['openfpga']['installation_path'] = current_value_371;
+    }
+            
+    // tools -> openfpga -> arch
+    let current_value_372 = undefined;
+    try {
+        current_value_372 = json_config['tools']['openfpga']['arch'];
+    }
+    catch(e){}
+    if (typeof current_value_372 === 'string'){
+        default_config['tools']['openfpga']['arch'] = current_value_372;
+    }
+            
+    // tools -> openfpga -> task_options
+    let current_value_373 = undefined;
+    try {
+        current_value_373 = json_config['tools']['openfpga']['task_options'];
+    }
+    catch(e){}
+    if (Array.isArray(current_value_373)){
+        default_config['tools']['openfpga']['task_options'] = current_value_373;
+    }
+            
+    // tools -> openfpgaloader -> installation_path
+    let current_value_374 = undefined;
+    try {
+        current_value_374 = json_config['tools']['openfpgaloader']['installation_path'];
+    }
+    catch(e){}
+    if (typeof current_value_374 === 'string'){
+        default_config['tools']['openfpgaloader']['installation_path'] = current_value_374;
     }
             
     // tools -> activehdl -> installation_path
-    let current_value_363 = undefined;
+    let current_value_375 = undefined;
     try {
-        current_value_363 = json_config['tools']['activehdl']['installation_path'];
+        current_value_375 = json_config['tools']['activehdl']['installation_path'];
     }
     catch(e){}
-    if (typeof current_value_363 === 'string'){
-        default_config['tools']['activehdl']['installation_path'] = current_value_363;
+    if (typeof current_value_375 === 'string'){
+        default_config['tools']['activehdl']['installation_path'] = current_value_375;
     }
             
     // tools -> questa -> installation_path
-    let current_value_364 = undefined;
+    let current_value_376 = undefined;
     try {
-        current_value_364 = json_config['tools']['questa']['installation_path'];
+        current_value_376 = json_config['tools']['questa']['installation_path'];
     }
     catch(e){}
-    if (typeof current_value_364 === 'string'){
-        default_config['tools']['questa']['installation_path'] = current_value_364;
+    if (typeof current_value_376 === 'string'){
+        default_config['tools']['questa']['installation_path'] = current_value_376;
     }
             
     // tools -> raptor -> installation_path
-    let current_value_365 = undefined;
+    let current_value_377 = undefined;
     try {
-        current_value_365 = json_config['tools']['raptor']['installation_path'];
+        current_value_377 = json_config['tools']['raptor']['installation_path'];
     }
     catch(e){}
-    if (typeof current_value_365 === 'string'){
-        default_config['tools']['raptor']['installation_path'] = current_value_365;
+    if (typeof current_value_377 === 'string'){
+        default_config['tools']['raptor']['installation_path'] = current_value_377;
     }
             
     // tools -> raptor -> target_device
-    let current_value_366 = undefined;
+    let current_value_378 = undefined;
     try {
-        current_value_366 = json_config['tools']['raptor']['target_device'];
+        current_value_378 = json_config['tools']['raptor']['target_device'];
     }
     catch(e){}
-    if (typeof current_value_366 === 'string'){
-        default_config['tools']['raptor']['target_device'] = current_value_366;
+    if (typeof current_value_378 === 'string'){
+        default_config['tools']['raptor']['target_device'] = current_value_378;
     }
-
+            
     // tools -> raptor -> vhdl_version
-    let current_value_367 = undefined;
+    let current_value_379 = undefined;
     try {
-        current_value_367 = json_config['tools']['raptor']['vhdl_version'];
+        current_value_379 = json_config['tools']['raptor']['vhdl_version'];
     }
     catch(e){}
-    if ( current_value_367 === "VHDL_1987"){
+    if ( current_value_379 === "VHDL_1987"){
         default_config['tools']['raptor']['vhdl_version'] = e_tools_raptor_vhdl_version.VHDL_1987;
     }
-    if ( current_value_367 === "VHDL_1993"){
+    if ( current_value_379 === "VHDL_1993"){
         default_config['tools']['raptor']['vhdl_version'] = e_tools_raptor_vhdl_version.VHDL_1993;
     }
-    if ( current_value_367 === "VHDL_2000"){
+    if ( current_value_379 === "VHDL_2000"){
         default_config['tools']['raptor']['vhdl_version'] = e_tools_raptor_vhdl_version.VHDL_2000;
     }
-    if ( current_value_367 === "VHDL_2008"){
+    if ( current_value_379 === "VHDL_2008"){
         default_config['tools']['raptor']['vhdl_version'] = e_tools_raptor_vhdl_version.VHDL_2008;
     }
-    if ( current_value_367 === "VHDL_2019"){
+    if ( current_value_379 === "VHDL_2019"){
         default_config['tools']['raptor']['vhdl_version'] = e_tools_raptor_vhdl_version.VHDL_2019;
     }
             
     // tools -> raptor -> verilog_version
-    let current_value_368 = undefined;
+    let current_value_380 = undefined;
     try {
-        current_value_368 = json_config['tools']['raptor']['verilog_version'];
+        current_value_380 = json_config['tools']['raptor']['verilog_version'];
     }
     catch(e){}
-    if ( current_value_368 === "V_1995"){
+    if ( current_value_380 === "V_1995"){
         default_config['tools']['raptor']['verilog_version'] = e_tools_raptor_verilog_version.V_1995;
     }
-    if ( current_value_368 === "V_2001"){
+    if ( current_value_380 === "V_2001"){
         default_config['tools']['raptor']['verilog_version'] = e_tools_raptor_verilog_version.V_2001;
     }
             
     // tools -> raptor -> sv_version
-    let current_value_369 = undefined;
+    let current_value_381 = undefined;
     try {
-        current_value_369 = json_config['tools']['raptor']['sv_version'];
+        current_value_381 = json_config['tools']['raptor']['sv_version'];
     }
     catch(e){}
-    if ( current_value_369 === "SV_2005"){
+    if ( current_value_381 === "SV_2005"){
         default_config['tools']['raptor']['sv_version'] = e_tools_raptor_sv_version.SV_2005;
     }
-    if ( current_value_369 === "SV_2009"){
+    if ( current_value_381 === "SV_2009"){
         default_config['tools']['raptor']['sv_version'] = e_tools_raptor_sv_version.SV_2009;
     }
-    if ( current_value_369 === "SV_2012"){
+    if ( current_value_381 === "SV_2012"){
         default_config['tools']['raptor']['sv_version'] = e_tools_raptor_sv_version.SV_2012;
     }
-    if ( current_value_369 === "SV_2017"){
+    if ( current_value_381 === "SV_2017"){
         default_config['tools']['raptor']['sv_version'] = e_tools_raptor_sv_version.SV_2017;
     }
             
     // tools -> raptor -> div_0
             
     // tools -> raptor -> optimization
-    let current_value_371 = undefined;
+    let current_value_383 = undefined;
     try {
-        current_value_371 = json_config['tools']['raptor']['optimization'];
+        current_value_383 = json_config['tools']['raptor']['optimization'];
     }
     catch(e){}
-    if ( current_value_371 === "area"){
+    if ( current_value_383 === "area"){
         default_config['tools']['raptor']['optimization'] = e_tools_raptor_optimization.area;
     }
-    if ( current_value_371 === "delay"){
+    if ( current_value_383 === "delay"){
         default_config['tools']['raptor']['optimization'] = e_tools_raptor_optimization.delay;
     }
-    if ( current_value_371 === "mixed"){
+    if ( current_value_383 === "mixed"){
         default_config['tools']['raptor']['optimization'] = e_tools_raptor_optimization.mixed;
     }
-    if ( current_value_371 === "none"){
+    if ( current_value_383 === "none"){
         default_config['tools']['raptor']['optimization'] = e_tools_raptor_optimization.none;
     }
             
     // tools -> raptor -> effort
-    let current_value_372 = undefined;
+    let current_value_384 = undefined;
     try {
-        current_value_372 = json_config['tools']['raptor']['effort'];
+        current_value_384 = json_config['tools']['raptor']['effort'];
     }
     catch(e){}
-    if ( current_value_372 === "high"){
+    if ( current_value_384 === "high"){
         default_config['tools']['raptor']['effort'] = e_tools_raptor_effort.high;
     }
-    if ( current_value_372 === "medium"){
+    if ( current_value_384 === "medium"){
         default_config['tools']['raptor']['effort'] = e_tools_raptor_effort.medium;
     }
-    if ( current_value_372 === "low"){
+    if ( current_value_384 === "low"){
         default_config['tools']['raptor']['effort'] = e_tools_raptor_effort.low;
     }
             
     // tools -> raptor -> fsm_encoding
-    let current_value_373 = undefined;
+    let current_value_385 = undefined;
     try {
-        current_value_373 = json_config['tools']['raptor']['fsm_encoding'];
+        current_value_385 = json_config['tools']['raptor']['fsm_encoding'];
     }
     catch(e){}
-    if ( current_value_373 === "binary"){
+    if ( current_value_385 === "binary"){
         default_config['tools']['raptor']['fsm_encoding'] = e_tools_raptor_fsm_encoding.binary;
     }
-    if ( current_value_373 === "onehot"){
+    if ( current_value_385 === "onehot"){
         default_config['tools']['raptor']['fsm_encoding'] = e_tools_raptor_fsm_encoding.onehot;
     }
             
     // tools -> raptor -> carry
-    let current_value_374 = undefined;
+    let current_value_386 = undefined;
     try {
-        current_value_374 = json_config['tools']['raptor']['carry'];
+        current_value_386 = json_config['tools']['raptor']['carry'];
     }
     catch(e){}
-    if ( current_value_374 === "auto"){
+    if ( current_value_386 === "auto"){
         default_config['tools']['raptor']['carry'] = e_tools_raptor_carry.auto;
     }
-    if ( current_value_374 === "all"){
+    if ( current_value_386 === "all"){
         default_config['tools']['raptor']['carry'] = e_tools_raptor_carry.all;
     }
-    if ( current_value_374 === "none"){
+    if ( current_value_386 === "none"){
         default_config['tools']['raptor']['carry'] = e_tools_raptor_carry.none;
     }
             
     // tools -> raptor -> pnr_netlist_language
-    let current_value_375 = undefined;
+    let current_value_387 = undefined;
     try {
-        current_value_375 = json_config['tools']['raptor']['pnr_netlist_language'];
+        current_value_387 = json_config['tools']['raptor']['pnr_netlist_language'];
     }
     catch(e){}
-    if ( current_value_375 === "blif"){
+    if ( current_value_387 === "blif"){
         default_config['tools']['raptor']['pnr_netlist_language'] = e_tools_raptor_pnr_netlist_language.blif;
     }
-    if ( current_value_375 === "edif"){
+    if ( current_value_387 === "edif"){
         default_config['tools']['raptor']['pnr_netlist_language'] = e_tools_raptor_pnr_netlist_language.edif;
     }
-    if ( current_value_375 === "verilog"){
+    if ( current_value_387 === "verilog"){
         default_config['tools']['raptor']['pnr_netlist_language'] = e_tools_raptor_pnr_netlist_language.verilog;
     }
-    if ( current_value_375 === "vhdl"){
+    if ( current_value_387 === "vhdl"){
         default_config['tools']['raptor']['pnr_netlist_language'] = e_tools_raptor_pnr_netlist_language.vhdl;
     }
             
     // tools -> raptor -> dsp_limit
-    let current_value_376 = undefined;
+    let current_value_388 = undefined;
     try {
-        current_value_376 = json_config['tools']['raptor']['dsp_limit'];
+        current_value_388 = json_config['tools']['raptor']['dsp_limit'];
     }
     catch(e){}
-    if (typeof current_value_376 === 'number'){
-        default_config['tools']['raptor']['dsp_limit'] = current_value_376;
+    if (typeof current_value_388 === 'number'){
+        default_config['tools']['raptor']['dsp_limit'] = current_value_388;
     }
             
     // tools -> raptor -> block_ram_limit
-    let current_value_377 = undefined;
+    let current_value_389 = undefined;
     try {
-        current_value_377 = json_config['tools']['raptor']['block_ram_limit'];
+        current_value_389 = json_config['tools']['raptor']['block_ram_limit'];
     }
     catch(e){}
-    if (typeof current_value_377 === 'number'){
-        default_config['tools']['raptor']['block_ram_limit'] = current_value_377;
+    if (typeof current_value_389 === 'number'){
+        default_config['tools']['raptor']['block_ram_limit'] = current_value_389;
     }
             
     // tools -> raptor -> fast_synthesis
-    let current_value_378 = undefined;
+    let current_value_390 = undefined;
     try {
-        current_value_378 = json_config['tools']['raptor']['fast_synthesis'];
+        current_value_390 = json_config['tools']['raptor']['fast_synthesis'];
     }
     catch(e){}
-    if (current_value_378 === true || current_value_378 === false){
-        default_config['tools']['raptor']['fast_synthesis'] = current_value_378;
+    if (current_value_390 === true || current_value_390 === false){
+        default_config['tools']['raptor']['fast_synthesis'] = current_value_390;
     }
             
     // tools -> raptor -> div_1
             
     // tools -> raptor -> top_level
-    let current_value_380 = undefined;
+    let current_value_392 = undefined;
     try {
-        current_value_380 = json_config['tools']['raptor']['top_level'];
+        current_value_392 = json_config['tools']['raptor']['top_level'];
     }
     catch(e){}
-    if (typeof current_value_380 === 'string'){
-        default_config['tools']['raptor']['top_level'] = current_value_380;
+    if (typeof current_value_392 === 'string'){
+        default_config['tools']['raptor']['top_level'] = current_value_392;
     }
             
     // tools -> raptor -> sim_source_list
-    let current_value_381 = undefined;
+    let current_value_393 = undefined;
     try {
-        current_value_381 = json_config['tools']['raptor']['sim_source_list'];
+        current_value_393 = json_config['tools']['raptor']['sim_source_list'];
     }
     catch(e){}
-    if (Array.isArray(current_value_381)){
-        default_config['tools']['raptor']['sim_source_list'] = current_value_381;
+    if (Array.isArray(current_value_393)){
+        default_config['tools']['raptor']['sim_source_list'] = current_value_393;
     }
             
     // tools -> raptor -> simulate_rtl
-    let current_value_382 = undefined;
+    let current_value_394 = undefined;
     try {
-        current_value_382 = json_config['tools']['raptor']['simulate_rtl'];
+        current_value_394 = json_config['tools']['raptor']['simulate_rtl'];
     }
     catch(e){}
-    if (current_value_382 === true || current_value_382 === false){
-        default_config['tools']['raptor']['simulate_rtl'] = current_value_382;
+    if (current_value_394 === true || current_value_394 === false){
+        default_config['tools']['raptor']['simulate_rtl'] = current_value_394;
     }
             
     // tools -> raptor -> waveform_rtl
-    let current_value_383 = undefined;
+    let current_value_395 = undefined;
     try {
-        current_value_383 = json_config['tools']['raptor']['waveform_rtl'];
+        current_value_395 = json_config['tools']['raptor']['waveform_rtl'];
     }
     catch(e){}
-    if (typeof current_value_383 === 'string'){
-        default_config['tools']['raptor']['waveform_rtl'] = current_value_383;
+    if (typeof current_value_395 === 'string'){
+        default_config['tools']['raptor']['waveform_rtl'] = current_value_395;
     }
             
     // tools -> raptor -> simulator_rtl
-    let current_value_384 = undefined;
+    let current_value_396 = undefined;
     try {
-        current_value_384 = json_config['tools']['raptor']['simulator_rtl'];
+        current_value_396 = json_config['tools']['raptor']['simulator_rtl'];
     }
     catch(e){}
-    if ( current_value_384 === "verilator"){
+    if ( current_value_396 === "verilator"){
         default_config['tools']['raptor']['simulator_rtl'] = e_tools_raptor_simulator_rtl.verilator;
     }
-    if ( current_value_384 === "ghdl"){
+    if ( current_value_396 === "ghdl"){
         default_config['tools']['raptor']['simulator_rtl'] = e_tools_raptor_simulator_rtl.ghdl;
     }
-    if ( current_value_384 === "icarus"){
+    if ( current_value_396 === "icarus"){
         default_config['tools']['raptor']['simulator_rtl'] = e_tools_raptor_simulator_rtl.icarus;
     }
             
     // tools -> raptor -> simulation_options_rtl
-    let current_value_385 = undefined;
+    let current_value_397 = undefined;
     try {
-        current_value_385 = json_config['tools']['raptor']['simulation_options_rtl'];
+        current_value_397 = json_config['tools']['raptor']['simulation_options_rtl'];
     }
     catch(e){}
-    if (typeof current_value_385 === 'string'){
-        default_config['tools']['raptor']['simulation_options_rtl'] = current_value_385;
+    if (typeof current_value_397 === 'string'){
+        default_config['tools']['raptor']['simulation_options_rtl'] = current_value_397;
     }
             
     // tools -> raptor -> simulate_gate
-    let current_value_386 = undefined;
+    let current_value_398 = undefined;
     try {
-        current_value_386 = json_config['tools']['raptor']['simulate_gate'];
+        current_value_398 = json_config['tools']['raptor']['simulate_gate'];
     }
     catch(e){}
-    if (current_value_386 === true || current_value_386 === false){
-        default_config['tools']['raptor']['simulate_gate'] = current_value_386;
+    if (current_value_398 === true || current_value_398 === false){
+        default_config['tools']['raptor']['simulate_gate'] = current_value_398;
     }
             
     // tools -> raptor -> waveform_gate
-    let current_value_387 = undefined;
+    let current_value_399 = undefined;
     try {
-        current_value_387 = json_config['tools']['raptor']['waveform_gate'];
+        current_value_399 = json_config['tools']['raptor']['waveform_gate'];
     }
     catch(e){}
-    if (typeof current_value_387 === 'string'){
-        default_config['tools']['raptor']['waveform_gate'] = current_value_387;
+    if (typeof current_value_399 === 'string'){
+        default_config['tools']['raptor']['waveform_gate'] = current_value_399;
     }
             
     // tools -> raptor -> simulator_gate
-    let current_value_388 = undefined;
+    let current_value_400 = undefined;
     try {
-        current_value_388 = json_config['tools']['raptor']['simulator_gate'];
+        current_value_400 = json_config['tools']['raptor']['simulator_gate'];
     }
     catch(e){}
-    if ( current_value_388 === "verilator"){
+    if ( current_value_400 === "verilator"){
         default_config['tools']['raptor']['simulator_gate'] = e_tools_raptor_simulator_gate.verilator;
     }
-    if ( current_value_388 === "ghdl"){
+    if ( current_value_400 === "ghdl"){
         default_config['tools']['raptor']['simulator_gate'] = e_tools_raptor_simulator_gate.ghdl;
     }
-    if ( current_value_388 === "icarus"){
+    if ( current_value_400 === "icarus"){
         default_config['tools']['raptor']['simulator_gate'] = e_tools_raptor_simulator_gate.icarus;
     }
             
     // tools -> raptor -> simulation_options_gate
-    let current_value_389 = undefined;
+    let current_value_401 = undefined;
     try {
-        current_value_389 = json_config['tools']['raptor']['simulation_options_gate'];
+        current_value_401 = json_config['tools']['raptor']['simulation_options_gate'];
     }
     catch(e){}
-    if (typeof current_value_389 === 'string'){
-        default_config['tools']['raptor']['simulation_options_gate'] = current_value_389;
+    if (typeof current_value_401 === 'string'){
+        default_config['tools']['raptor']['simulation_options_gate'] = current_value_401;
     }
             
     // tools -> raptor -> simulate_pnr
-    let current_value_390 = undefined;
+    let current_value_402 = undefined;
     try {
-        current_value_390 = json_config['tools']['raptor']['simulate_pnr'];
+        current_value_402 = json_config['tools']['raptor']['simulate_pnr'];
     }
     catch(e){}
-    if (current_value_390 === true || current_value_390 === false){
-        default_config['tools']['raptor']['simulate_pnr'] = current_value_390;
+    if (current_value_402 === true || current_value_402 === false){
+        default_config['tools']['raptor']['simulate_pnr'] = current_value_402;
     }
             
     // tools -> raptor -> waveform_pnr
-    let current_value_391 = undefined;
+    let current_value_403 = undefined;
     try {
-        current_value_391 = json_config['tools']['raptor']['waveform_pnr'];
+        current_value_403 = json_config['tools']['raptor']['waveform_pnr'];
     }
     catch(e){}
-    if (typeof current_value_391 === 'string'){
-        default_config['tools']['raptor']['waveform_pnr'] = current_value_391;
+    if (typeof current_value_403 === 'string'){
+        default_config['tools']['raptor']['waveform_pnr'] = current_value_403;
     }
             
     // tools -> raptor -> simulator_pnr
-    let current_value_392 = undefined;
+    let current_value_404 = undefined;
     try {
-        current_value_392 = json_config['tools']['raptor']['simulator_pnr'];
+        current_value_404 = json_config['tools']['raptor']['simulator_pnr'];
     }
     catch(e){}
-    if ( current_value_392 === "verilator"){
+    if ( current_value_404 === "verilator"){
         default_config['tools']['raptor']['simulator_pnr'] = e_tools_raptor_simulator_pnr.verilator;
     }
-    if ( current_value_392 === "ghdl"){
+    if ( current_value_404 === "ghdl"){
         default_config['tools']['raptor']['simulator_pnr'] = e_tools_raptor_simulator_pnr.ghdl;
     }
-    if ( current_value_392 === "icarus"){
+    if ( current_value_404 === "icarus"){
         default_config['tools']['raptor']['simulator_pnr'] = e_tools_raptor_simulator_pnr.icarus;
     }
             
     // tools -> raptor -> simulation_options_pnr
-    let current_value_393 = undefined;
+    let current_value_405 = undefined;
     try {
-        current_value_393 = json_config['tools']['raptor']['simulation_options_pnr'];
+        current_value_405 = json_config['tools']['raptor']['simulation_options_pnr'];
     }
     catch(e){}
-    if (typeof current_value_393 === 'string'){
-        default_config['tools']['raptor']['simulation_options_pnr'] = current_value_393;
+    if (typeof current_value_405 === 'string'){
+        default_config['tools']['raptor']['simulation_options_pnr'] = current_value_405;
     }
             
     // tools -> nextpnr -> installation_path
-    let current_value_393 = undefined;
+    let current_value_406 = undefined;
     try {
-        current_value_393 = json_config['tools']['nextpnr']['installation_path'];
+        current_value_406 = json_config['tools']['nextpnr']['installation_path'];
     }
     catch(e){}
-    if (typeof current_value_393 === 'string'){
-        default_config['tools']['nextpnr']['installation_path'] = current_value_393;
+    if (typeof current_value_406 === 'string'){
+        default_config['tools']['nextpnr']['installation_path'] = current_value_406;
     }
             
     // tools -> nextpnr -> packer_installation_path
-    let current_value_394 = undefined;
+    let current_value_407 = undefined;
     try {
-        current_value_394 = json_config['tools']['nextpnr']['packer_installation_path'];
+        current_value_407 = json_config['tools']['nextpnr']['packer_installation_path'];
     }
     catch(e){}
-    if (typeof current_value_394 === 'string'){
-        default_config['tools']['nextpnr']['packer_installation_path'] = current_value_394;
+    if (typeof current_value_407 === 'string'){
+        default_config['tools']['nextpnr']['packer_installation_path'] = current_value_407;
     }
             
     // tools -> nextpnr -> target_family
-    let current_value_395 = undefined;
+    let current_value_408 = undefined;
     try {
-        current_value_395 = json_config['tools']['nextpnr']['target_family'];
+        current_value_408 = json_config['tools']['nextpnr']['target_family'];
     }
     catch(e){}
-    if ( current_value_395 === "ice40"){
+    if ( current_value_408 === "ice40"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.ice40;
     }
-    if ( current_value_395 === "ecp5"){
+    if ( current_value_408 === "ecp5"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.ecp5;
     }
-    if ( current_value_395 === "generic"){
+    if ( current_value_408 === "generic"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.generic;
     }
             
     // tools -> nextpnr -> ice40_device
-    let current_value_396 = undefined;
+    let current_value_409 = undefined;
     try {
-        current_value_396 = json_config['tools']['nextpnr']['ice40_device'];
+        current_value_409 = json_config['tools']['nextpnr']['ice40_device'];
     }
     catch(e){}
-    if ( current_value_396 === "hx1k"){
+    if ( current_value_409 === "hx1k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.hx1k;
     }
-    if ( current_value_396 === "hx4k"){
+    if ( current_value_409 === "hx4k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.hx4k;
     }
-    if ( current_value_396 === "hx8k"){
+    if ( current_value_409 === "hx8k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.hx8k;
     }
-    if ( current_value_396 === "lp384"){
+    if ( current_value_409 === "lp384"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp384;
     }
-    if ( current_value_396 === "lp1k"){
+    if ( current_value_409 === "lp1k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp1k;
     }
-    if ( current_value_396 === "lp4k"){
+    if ( current_value_409 === "lp4k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp4k;
     }
-    if ( current_value_396 === "lp8k"){
+    if ( current_value_409 === "lp8k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.lp8k;
     }
-    if ( current_value_396 === "up3k"){
+    if ( current_value_409 === "up3k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.up3k;
     }
-    if ( current_value_396 === "up5k"){
+    if ( current_value_409 === "up5k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.up5k;
     }
-    if ( current_value_396 === "u1k"){
+    if ( current_value_409 === "u1k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.u1k;
     }
-    if ( current_value_396 === "u2k"){
+    if ( current_value_409 === "u2k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.u2k;
     }
-    if ( current_value_396 === "u4k"){
+    if ( current_value_409 === "u4k"){
         default_config['tools']['nextpnr']['ice40_device'] = e_tools_nextpnr_ice40_device.u4k;
     }
             
     // tools -> nextpnr -> ecp5_device
-    let current_value_397 = undefined;
+    let current_value_410 = undefined;
     try {
-        current_value_397 = json_config['tools']['nextpnr']['ecp5_device'];
+        current_value_410 = json_config['tools']['nextpnr']['ecp5_device'];
     }
     catch(e){}
-    if ( current_value_397 === "ecp5_12k"){
+    if ( current_value_410 === "ecp5_12k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_12k;
     }
-    if ( current_value_397 === "ecp5_25k"){
+    if ( current_value_410 === "ecp5_25k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_25k;
     }
-    if ( current_value_397 === "ecp5_45k"){
+    if ( current_value_410 === "ecp5_45k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_45k;
     }
-    if ( current_value_397 === "ecp5_85k"){
+    if ( current_value_410 === "ecp5_85k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_85k;
     }
-    if ( current_value_397 === "ecp5_um_25k"){
+    if ( current_value_410 === "ecp5_um_25k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um_25k;
     }
-    if ( current_value_397 === "ecp5_um_45k"){
+    if ( current_value_410 === "ecp5_um_45k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um_45k;
     }
-    if ( current_value_397 === "ecp5_um_85k"){
+    if ( current_value_410 === "ecp5_um_85k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um_85k;
     }
-    if ( current_value_397 === "ecp5_um5g_25k"){
+    if ( current_value_410 === "ecp5_um5g_25k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_25k;
     }
-    if ( current_value_397 === "ecp5_um5g_45k"){
+    if ( current_value_410 === "ecp5_um5g_45k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_45k;
     }
-    if ( current_value_397 === "ecp5_um5g_85k"){
+    if ( current_value_410 === "ecp5_um5g_85k"){
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_85k;
     }
             
     // tools -> nextpnr -> package
-    let current_value_398 = undefined;
+    let current_value_411 = undefined;
     try {
-        current_value_398 = json_config['tools']['nextpnr']['package'];
+        current_value_411 = json_config['tools']['nextpnr']['package'];
     }
     catch(e){}
-    if (typeof current_value_398 === 'string'){
-        default_config['tools']['nextpnr']['package'] = current_value_398;
+    if (typeof current_value_411 === 'string'){
+        default_config['tools']['nextpnr']['package'] = current_value_411;
     }
             
     // tools -> nextpnr -> json_file
-    let current_value_399 = undefined;
+    let current_value_412 = undefined;
     try {
-        current_value_399 = json_config['tools']['nextpnr']['json_file'];
+        current_value_412 = json_config['tools']['nextpnr']['json_file'];
     }
     catch(e){}
-    if (typeof current_value_399 === 'string'){
-        default_config['tools']['nextpnr']['json_file'] = current_value_399;
+    if (typeof current_value_412 === 'string'){
+        default_config['tools']['nextpnr']['json_file'] = current_value_412;
     }
             
     // tools -> nextpnr -> generic_arch_script
-    let current_value_400 = undefined;
+    let current_value_413 = undefined;
     try {
-        current_value_400 = json_config['tools']['nextpnr']['generic_arch_script'];
+        current_value_413 = json_config['tools']['nextpnr']['generic_arch_script'];
     }
     catch(e){}
-    if (typeof current_value_400 === 'string'){
-        default_config['tools']['nextpnr']['generic_arch_script'] = current_value_400;
+    if (typeof current_value_413 === 'string'){
+        default_config['tools']['nextpnr']['generic_arch_script'] = current_value_413;
     }
             
     // tools -> nextpnr -> pcf_file
-    let current_value_401 = undefined;
+    let current_value_414 = undefined;
     try {
-        current_value_401 = json_config['tools']['nextpnr']['pcf_file'];
+        current_value_414 = json_config['tools']['nextpnr']['pcf_file'];
     }
     catch(e){}
-    if (typeof current_value_401 === 'string'){
-        default_config['tools']['nextpnr']['pcf_file'] = current_value_401;
+    if (typeof current_value_414 === 'string'){
+        default_config['tools']['nextpnr']['pcf_file'] = current_value_414;
     }
             
     // tools -> nextpnr -> lpf_file
-    let current_value_402 = undefined;
+    let current_value_415 = undefined;
     try {
-        current_value_402 = json_config['tools']['nextpnr']['lpf_file'];
+        current_value_415 = json_config['tools']['nextpnr']['lpf_file'];
     }
     catch(e){}
-    if (typeof current_value_402 === 'string'){
-        default_config['tools']['nextpnr']['lpf_file'] = current_value_402;
+    if (typeof current_value_415 === 'string'){
+        default_config['tools']['nextpnr']['lpf_file'] = current_value_415;
     }
             
     // tools -> nextpnr -> freq
-    let current_value_403 = undefined;
+    let current_value_416 = undefined;
     try {
-        current_value_403 = json_config['tools']['nextpnr']['freq'];
+        current_value_416 = json_config['tools']['nextpnr']['freq'];
     }
     catch(e){}
-    if (typeof current_value_403 === 'number'){
-        default_config['tools']['nextpnr']['freq'] = current_value_403;
+    if (typeof current_value_416 === 'number'){
+        default_config['tools']['nextpnr']['freq'] = current_value_416;
     }
             
     // tools -> nextpnr -> seed
-    let current_value_404 = undefined;
+    let current_value_417 = undefined;
     try {
-        current_value_404 = json_config['tools']['nextpnr']['seed'];
+        current_value_417 = json_config['tools']['nextpnr']['seed'];
     }
     catch(e){}
-    if (typeof current_value_404 === 'number'){
-        default_config['tools']['nextpnr']['seed'] = current_value_404;
+    if (typeof current_value_417 === 'number'){
+        default_config['tools']['nextpnr']['seed'] = current_value_417;
     }
             
     // tools -> nextpnr -> placer
-    let current_value_405 = undefined;
+    let current_value_418 = undefined;
     try {
-        current_value_405 = json_config['tools']['nextpnr']['placer'];
+        current_value_418 = json_config['tools']['nextpnr']['placer'];
     }
     catch(e){}
-    if (typeof current_value_405 === 'string'){
-        default_config['tools']['nextpnr']['placer'] = current_value_405;
+    if (typeof current_value_418 === 'string'){
+        default_config['tools']['nextpnr']['placer'] = current_value_418;
     }
             
     // tools -> nextpnr -> router
-    let current_value_406 = undefined;
+    let current_value_419 = undefined;
     try {
-        current_value_406 = json_config['tools']['nextpnr']['router'];
+        current_value_419 = json_config['tools']['nextpnr']['router'];
     }
     catch(e){}
-    if (typeof current_value_406 === 'string'){
-        default_config['tools']['nextpnr']['router'] = current_value_406;
+    if (typeof current_value_419 === 'string'){
+        default_config['tools']['nextpnr']['router'] = current_value_419;
     }
             
     // tools -> nextpnr -> extra_options
-    let current_value_407 = undefined;
+    let current_value_420 = undefined;
     try {
-        current_value_407 = json_config['tools']['nextpnr']['extra_options'];
+        current_value_420 = json_config['tools']['nextpnr']['extra_options'];
     }
     catch(e){}
-    if (Array.isArray(current_value_407)){
-        default_config['tools']['nextpnr']['extra_options'] = current_value_407;
+    if (Array.isArray(current_value_420)){
+        default_config['tools']['nextpnr']['extra_options'] = current_value_420;
     }
             
 
