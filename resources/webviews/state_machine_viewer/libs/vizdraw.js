@@ -14,8 +14,12 @@ window.addEventListener('message', event => {
     }
 });
 
+const ZOOM_STEP = 1.3;
+
 let graph = [];
 let div = [];
+let pan_zooms = [];
+let images = [];
 let stms = [];
 
 function update_graph(svgs, stms_i) {
@@ -27,6 +31,14 @@ function update_graph(svgs, stms_i) {
 
     let message = document.getElementById("message");
     message.innerHTML = `State machines found: ${svgs.length}`;
+
+    // Keep the zoom and the position if the diagrams are the same
+    const new_images = svgs.map(svg => svg.image);
+    if (images.length > 0 && images.length === new_images.length
+        && images.every((image, i) => image === new_images[i])) {
+        return;
+    }
+    images = new_images;
 
     delete_graph();
     if (svgs === undefined) {
@@ -43,15 +55,13 @@ function update_graph(svgs, stms_i) {
 
 function create_graph(svg, name, index) {
     let embed = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    embed.setAttribute('style', 'width: 100%; height: 720px;');
     embed.setAttribute('type', 'image/svg+xml');
     embed.innerHTML = svg;
     embed.id = name;
 
     //Add div
     var elem = document.createElement('div');
-    elem.style.width = "100%";
-    elem.style.heigh = "500px";
+    elem.className = 'diagram';
     div.push(elem);
 
     document.body.appendChild(elem);
@@ -60,8 +70,9 @@ function create_graph(svg, name, index) {
     elem.appendChild(embed);
 
     let pan_zoom = svgPanZoom(`#${name}`, pan_config);
-    pan_zoom.center();
-    pan_zoom.resize();
+    pan_zooms.push(pan_zoom);
+    fit_graph(pan_zoom);
+    elem.appendChild(create_zoom_buttons(pan_zoom));
 
     let countries = embed.childNodes;
     for (let i = 0; i < countries.length; i++) {
@@ -132,6 +143,36 @@ function create_graph(svg, name, index) {
     graph.push(embed);
     document.body.contentEditable = false;
 }
+
+function fit_graph(pan_zoom) {
+    pan_zoom.resize();
+    pan_zoom.fit();
+    pan_zoom.center();
+}
+
+function create_zoom_buttons(pan_zoom) {
+    const buttons = [
+        { text: '+', title: 'Zoom in', action: () => pan_zoom.zoomBy(ZOOM_STEP) },
+        { text: '−', title: 'Zoom out', action: () => pan_zoom.zoomBy(1 / ZOOM_STEP) },
+        { text: 'Fit', title: 'Fit the diagram to the panel', action: () => fit_graph(pan_zoom) },
+    ];
+
+    const group = document.createElement('div');
+    group.className = 'diagram-zoom btn-group btn-group-sm';
+    for (const { text, title, action } of buttons) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline-secondary';
+        button.textContent = text;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.addEventListener('click', action);
+        group.appendChild(button);
+    }
+    return group;
+}
+
+window.addEventListener('resize', () => pan_zooms.forEach(fit_graph));
 
 function uncheck_all() {
     for (let i = 0; i < graph.length; i++) {
@@ -210,7 +251,7 @@ function delete_graph() {
     }
     for (let i = 0; i < graph.length; ++i) {
         try {
-            svgPanZoom(graph[i]).destroy();
+            pan_zooms[i].destroy();
         }
         catch (e) {
             console.log(e);
@@ -219,11 +260,13 @@ function delete_graph() {
             div[i].parentNode.removeChild(div[i]);
         }
     }
+    graph = [];
+    div = [];
+    pan_zooms = [];
 }
 
 let pan_config = {
     zoomEnabled: true,
-    controlIconsEnabled: true,
     fit: true,
     center: true,
 };
