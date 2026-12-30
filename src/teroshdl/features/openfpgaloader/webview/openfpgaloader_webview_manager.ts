@@ -54,7 +54,7 @@ export class OpenFPGALoader_webview_manager extends Base_webview {
         const panel = vscode.window.createWebviewPanel(
             'openfpgaloader',
             'OpenFPGALoader',
-            vscode.ViewColumn.Two,
+            vscode.ViewColumn.Beside,
             {
                 enableScripts: true,
                 retainContextWhenHidden: true,
