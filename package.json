@@ -408,7 +408,7 @@
                 }
                         
                 ,{
-                    "when": "resourceLangId == verilog || resourceLangId == systemverilog",
+                    "when": "resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == vhdl",
                     "command": "teroshdl.netlist.viewer",
                     "group": "navigation"
                 }
