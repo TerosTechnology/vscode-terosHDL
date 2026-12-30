@@ -254,8 +254,13 @@ export class Project_manager extends ConfigManager {
             }
         }
 
-        if (jsonContent?.["configuration"] !== undefined) {
-            await prj.set_config(get_config_from_json(jsonContent?.["configuration"]));
+        if (jsonContent?.["configuration"]) {
+            // The file can have only some of the options. The rest come from the global config:
+            // with the default ones the project would override what the user has configured.
+            const configuration = merge_configs(
+                jsonContent["configuration"], GlobalConfigManager.getInstance().get_config()
+            );
+            await prj.set_config(get_config_from_json(configuration));
         }
         await prj.restore_project_watchers(jsonContent, reference_path);
         return prj;

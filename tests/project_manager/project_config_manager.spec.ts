@@ -22,7 +22,7 @@ import * as os from "os";
 import * as path from "path";
 import { Project_manager } from "../../src/colibri/project_manager/project_manager";
 import { GlobalConfigManager } from "../../src/colibri/config/config_manager";
-import { get_default_config } from "../../src/colibri/config/config_declaration";
+import { e_tools_nextpnr_target_family, get_default_config } from "../../src/colibri/config/config_declaration";
 import { ProjectEmitter } from "../../src/colibri/project_manager/projectEmitter";
 
 describe('ProjectManager Configuration', () => {
@@ -201,6 +201,30 @@ describe('ProjectManager Configuration', () => {
         expect(projectManager.get_config()).toEqual(expectedConfig);
     });
 
+    it('should use the global config for the options that a project file does not have', async () => {
+        const globalConfig = get_default_config();
+        globalConfig.tools.yosys.installation_path = "/my/tools";
+        globalConfig.tools.nextpnr.seed = 7;
+        GlobalConfigManager.getInstance().set_config(globalConfig);
+
+        const buildBasePath = fs.mkdtempSync(path.join(os.tmpdir(), 'teroshdl-prj-'));
+        try {
+            const project = await Project_manager.fromJson({
+                name: "partial",
+                files: [],
+                configuration: { tools: { nextpnr: { target_family: "gowin" } } }
+            }, "", new ProjectEmitter(), buildBasePath);
+
+            const expectedConfig = get_default_config();
+            expectedConfig.tools.yosys.installation_path = "/my/tools";
+            expectedConfig.tools.nextpnr.seed = 7;
+            expectedConfig.tools.nextpnr.target_family = e_tools_nextpnr_target_family.gowin;
+            expect(project.get_config()).toEqual(expectedConfig);
+        } finally {
+            fs.rmSync(buildBasePath, { recursive: true, force: true });
+        }
+    });
+
     it('should save and load configuration successfully', async () => {
         const buildDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teroshdl-'));
         let newProjectManager: Project_manager | undefined;
@@ -228,4 +252,3 @@ describe('ProjectManager Configuration', () => {
     });
 
 });
-
