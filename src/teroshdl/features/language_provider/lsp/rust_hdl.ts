@@ -12,6 +12,7 @@ import { ExtensionContext } from 'vscode';
 import { Multi_project_manager } from 'colibri/project_manager/multi_project_manager';
 import * as utils from '../../utils/utils';
 import { checkServerRuns, findServer } from './server_check';
+import { stopServerWithHost } from './server_watcher';
 
 import {
     LanguageClient,
@@ -99,6 +100,16 @@ export class Rusthdl_lsp {
 
         // Create the language client
         this.client = new LanguageClient('vhdlls', 'VHDL LS', serverOptions, clientOptions);
+
+        // The server has a new process after each restart
+        const client = this.client;
+        client.onDidChangeState((event) => {
+            // The client does not have a public way to get the process
+            const serverPid = (client as any)._serverProcess?.pid;
+            if (event.newState === State.Running && serverPid !== undefined) {
+                stopServerWithHost(serverPid);
+            }
+        });
 
         // Start the client. This will also launch the server
         this.languageServerDisposable = await this.client.start();
