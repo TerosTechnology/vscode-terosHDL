@@ -73,4 +73,23 @@ describe('Verilog state machines', () => {
         expect(await get_fsm('always @(posedge clk) state <= next;')).toEqual([]);
         expect(await get_fsm('always @(posedge clk) if (rst) state <= A; else state <= next;')).toEqual([]);
     });
+
+    it('Several states in the same case item', async () => {
+        expect(await get_fsm(`
+        always @(*) begin
+            case (state)
+                3'd0: next = 3'd1;
+                3'd1: if (go) next = 3'd2; else next = 3'd4;
+                3'd2, 3'd3: next = 3'd0;
+                3'd4: next = 3'd3;
+                default: next = 3'd0;
+            endcase
+        end`)).toEqual([{
+            "3'd0": ["3'd1"],
+            "3'd1": ["3'd2 (go)", "3'd4 (not (go))"],
+            "3'd2": ["3'd0"],
+            "3'd3": ["3'd0"],
+            "3'd4": ["3'd3"],
+        }]);
+    });
 });

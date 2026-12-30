@@ -256,21 +256,15 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
         const case_items = this.get_item_multiple_from_childs(p, 'case_item');
         const case_state = [];
         for (let i = 0; i < case_items.length; ++i) {
-            const init: any = [];
-            const state = {
-                'name': '',
-                'transitions': init,
-                'start_position': init,
-                'end_position': init
-            };
-            const result: any = this.get_item_from_childs(case_items[i], 'case_item_expression');
-            if (result !== undefined && result.text !== 'default') {
-                state.name = result.text;
-                state.start_position = [result.startPosition.row, result.startPosition.column];
-                state.end_position = [result.endPosition.row, result.endPosition.column];
-                state.transitions = this.get_transitions(case_items[i], state_variable_name, undefined);
-
-                case_state.push(state);
+            // There can be several states in the same item: A, B: next = C;
+            const expressions = this.get_item_multiple_from_childs(case_items[i], 'case_item_expression');
+            for (const expression of expressions) {
+                case_state.push({
+                    'name': expression.text,
+                    'transitions': this.get_transitions(case_items[i], state_variable_name, undefined),
+                    'start_position': [expression.startPosition.row, expression.startPosition.column],
+                    'end_position': [expression.endPosition.row, expression.endPosition.column]
+                });
             }
         }
         return case_state;
