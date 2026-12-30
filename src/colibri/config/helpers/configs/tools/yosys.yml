@@ -119,6 +119,7 @@ synthesis_target:
   options:
     ice40: "iCE40 (Lattice)"
     ecp5: "ECP5 (Lattice)"
+    gowin: "Gowin"
   value: ice40
 
 # Synthesis: iCE40
@@ -326,6 +327,75 @@ ecp5_nodsp:
   value: false
 
 ecp5_no_rw_check:
+  description: "Mark all read ports as return don't-care on collision:"
+  type: boolean
+  value: false
+
+# Synthesis: Gowin
+section_synthesis_gowin:
+  description: "Synthesis: Gowin"
+  type: divider
+
+gowin_device_family:
+  description: "Gowin device family (GW1N also covers GW1NR, GW1NZ and GW1NS):"
+  type: select
+  options:
+    gw1n: "GW1N (LittleBee)"
+    gw2a: "GW2A (Arora)"
+    gw5a: "GW5A (Arora V)"
+  value: gw1n
+
+gowin_top_module:
+  description: "Top module (leave empty to auto-detect):"
+  type: string
+  value: ""
+
+gowin_output_json:
+  description: "Output JSON file path (leave empty to skip):"
+  type: string
+  value: ""
+
+gowin_output_vout:
+  description: "Output Verilog netlist file path (leave empty to skip):"
+  type: string
+  value: ""
+
+gowin_noflatten:
+  description: "Do not flatten design before synthesis:"
+  type: boolean
+  value: false
+
+gowin_nodffe:
+  description: "Do not use flipflops with CE:"
+  type: boolean
+  value: false
+
+gowin_nobram:
+  description: "Do not use block RAM cells:"
+  type: boolean
+  value: false
+
+gowin_nolutram:
+  description: "Do not use distributed RAM cells:"
+  type: boolean
+  value: false
+
+gowin_nowidelut:
+  description: "Do not use muxes for LUTs larger than LUT4s:"
+  type: boolean
+  value: false
+
+gowin_noalu:
+  description: "Do not use ALU cells:"
+  type: boolean
+  value: false
+
+gowin_noiopads:
+  description: "Do not insert IO buffers at top level ports:"
+  type: boolean
+  value: false
+
+gowin_no_rw_check:
   description: "Mark all read ports as return don't-care on collision:"
   type: boolean
   value: false

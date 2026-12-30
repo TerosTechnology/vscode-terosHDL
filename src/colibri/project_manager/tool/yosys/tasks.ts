@@ -201,7 +201,7 @@ export function runYosysElaborate(
 
 /**
  * Executes Yosys synthesis task (step 4)
- * Runs synthesis for specific FPGA target (iCE40 or ECP5) and saves to step4_synthesis.rtlil
+ * Runs synthesis for specific FPGA target (iCE40, ECP5 or Gowin) and saves to step4_synthesis.rtlil
  * @param projectDefinition Project definition containing files and configuration
  * @param callback Callback function to handle the result
  * @returns ChildProcess instance
