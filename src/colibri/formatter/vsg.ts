@@ -60,6 +60,7 @@ export class Vsg extends Base_formatter {
         // For platform compatibility, try with shell execution
         const shell_command = `/bin/bash -c "${command}"`;
 
+        const original_code = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
         const P = new Process();
         const exec_result = await P.exec_wait(shell_command);
         
@@ -101,9 +102,10 @@ export class Vsg extends Base_formatter {
             return result;
         }
 
-        // VSG exit codes: 0 = no violations found, 1 = violations found (and fixed with --fix)
-        // Both are successful outcomes; only other codes (e.g. 2) indicate a real error
-        const formatting_successful = exec_result.return_value === 0 || exec_result.return_value === 1;
+        // VSG also fails when it fixes the file but some violations need the user, so the code is
+        // formatted if VSG changed the file or wrote its report. A wrong configuration does neither.
+        const formatting_successful = exec_result.successful || code_formatted !== original_code ||
+            exec_result.stdout.includes("Total Violations:");
 
         const result: common.f_result = {
             code_formatted: code_formatted,
