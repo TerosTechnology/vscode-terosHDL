@@ -673,11 +673,14 @@ export type e_tools_nextpnr = {
     target_family : e_tools_nextpnr_target_family,
     ice40_device : e_tools_nextpnr_ice40_device,
     ecp5_device : e_tools_nextpnr_ecp5_device,
+    gowin_device : string,
+    gowin_family : string,
     package : string,
     json_file : string,
     generic_arch_script : string,
     pcf_file : string,
     lpf_file : string,
+    cst_file : string,
     freq : number,
     seed : number,
     placer : string,
@@ -1136,6 +1139,7 @@ export enum e_tools_raptor_simulator_pnr {
 export enum e_tools_nextpnr_target_family {
     ice40 = "ice40",
     ecp5 = "ecp5",
+    gowin = "gowin",
     generic = "generic",
 }
 export enum e_tools_nextpnr_ice40_device {
@@ -1704,11 +1708,14 @@ export function get_default_config(): e_config {
                 target_family : e_tools_nextpnr_target_family.ice40,
                 ice40_device : e_tools_nextpnr_ice40_device.up5k,
                 ecp5_device : e_tools_nextpnr_ecp5_device.ecp5_45k,
+                gowin_device : "",
+                gowin_family : "",
                 package : "",
                 json_file : "",
                 generic_arch_script : "",
                 pcf_file : "",
                 lpf_file : "",
+                cst_file : "",
                 freq : 0,
                 seed : 1,
                 placer : "",
@@ -6441,6 +6448,9 @@ export function get_config_from_json(json_config: any): e_config {
     if ( current_value_408 === "ecp5"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.ecp5;
     }
+    if ( current_value_408 === "gowin"){
+        default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.gowin;
+    }
     if ( current_value_408 === "generic"){
         default_config['tools']['nextpnr']['target_family'] = e_tools_nextpnr_target_family.generic;
     }
@@ -6525,104 +6535,134 @@ export function get_config_from_json(json_config: any): e_config {
         default_config['tools']['nextpnr']['ecp5_device'] = e_tools_nextpnr_ecp5_device.ecp5_um5g_85k;
     }
             
-    // tools -> nextpnr -> package
+    // tools -> nextpnr -> gowin_device
     let current_value_411 = undefined;
     try {
-        current_value_411 = json_config['tools']['nextpnr']['package'];
+        current_value_411 = json_config['tools']['nextpnr']['gowin_device'];
     }
     catch(e){}
     if (typeof current_value_411 === 'string'){
-        default_config['tools']['nextpnr']['package'] = current_value_411;
+        default_config['tools']['nextpnr']['gowin_device'] = current_value_411;
     }
             
-    // tools -> nextpnr -> json_file
+    // tools -> nextpnr -> gowin_family
     let current_value_412 = undefined;
     try {
-        current_value_412 = json_config['tools']['nextpnr']['json_file'];
+        current_value_412 = json_config['tools']['nextpnr']['gowin_family'];
     }
     catch(e){}
     if (typeof current_value_412 === 'string'){
-        default_config['tools']['nextpnr']['json_file'] = current_value_412;
+        default_config['tools']['nextpnr']['gowin_family'] = current_value_412;
     }
             
-    // tools -> nextpnr -> generic_arch_script
+    // tools -> nextpnr -> package
     let current_value_413 = undefined;
     try {
-        current_value_413 = json_config['tools']['nextpnr']['generic_arch_script'];
+        current_value_413 = json_config['tools']['nextpnr']['package'];
     }
     catch(e){}
     if (typeof current_value_413 === 'string'){
-        default_config['tools']['nextpnr']['generic_arch_script'] = current_value_413;
+        default_config['tools']['nextpnr']['package'] = current_value_413;
     }
             
-    // tools -> nextpnr -> pcf_file
+    // tools -> nextpnr -> json_file
     let current_value_414 = undefined;
     try {
-        current_value_414 = json_config['tools']['nextpnr']['pcf_file'];
+        current_value_414 = json_config['tools']['nextpnr']['json_file'];
     }
     catch(e){}
     if (typeof current_value_414 === 'string'){
-        default_config['tools']['nextpnr']['pcf_file'] = current_value_414;
+        default_config['tools']['nextpnr']['json_file'] = current_value_414;
     }
             
-    // tools -> nextpnr -> lpf_file
+    // tools -> nextpnr -> generic_arch_script
     let current_value_415 = undefined;
     try {
-        current_value_415 = json_config['tools']['nextpnr']['lpf_file'];
+        current_value_415 = json_config['tools']['nextpnr']['generic_arch_script'];
     }
     catch(e){}
     if (typeof current_value_415 === 'string'){
-        default_config['tools']['nextpnr']['lpf_file'] = current_value_415;
+        default_config['tools']['nextpnr']['generic_arch_script'] = current_value_415;
     }
             
-    // tools -> nextpnr -> freq
+    // tools -> nextpnr -> pcf_file
     let current_value_416 = undefined;
     try {
-        current_value_416 = json_config['tools']['nextpnr']['freq'];
+        current_value_416 = json_config['tools']['nextpnr']['pcf_file'];
     }
     catch(e){}
-    if (typeof current_value_416 === 'number'){
-        default_config['tools']['nextpnr']['freq'] = current_value_416;
+    if (typeof current_value_416 === 'string'){
+        default_config['tools']['nextpnr']['pcf_file'] = current_value_416;
     }
             
-    // tools -> nextpnr -> seed
+    // tools -> nextpnr -> lpf_file
     let current_value_417 = undefined;
     try {
-        current_value_417 = json_config['tools']['nextpnr']['seed'];
+        current_value_417 = json_config['tools']['nextpnr']['lpf_file'];
     }
     catch(e){}
-    if (typeof current_value_417 === 'number'){
-        default_config['tools']['nextpnr']['seed'] = current_value_417;
+    if (typeof current_value_417 === 'string'){
+        default_config['tools']['nextpnr']['lpf_file'] = current_value_417;
     }
             
-    // tools -> nextpnr -> placer
+    // tools -> nextpnr -> cst_file
     let current_value_418 = undefined;
     try {
-        current_value_418 = json_config['tools']['nextpnr']['placer'];
+        current_value_418 = json_config['tools']['nextpnr']['cst_file'];
     }
     catch(e){}
     if (typeof current_value_418 === 'string'){
-        default_config['tools']['nextpnr']['placer'] = current_value_418;
+        default_config['tools']['nextpnr']['cst_file'] = current_value_418;
+    }
+            
+    // tools -> nextpnr -> freq
+    let current_value_419 = undefined;
+    try {
+        current_value_419 = json_config['tools']['nextpnr']['freq'];
+    }
+    catch(e){}
+    if (typeof current_value_419 === 'number'){
+        default_config['tools']['nextpnr']['freq'] = current_value_419;
+    }
+            
+    // tools -> nextpnr -> seed
+    let current_value_420 = undefined;
+    try {
+        current_value_420 = json_config['tools']['nextpnr']['seed'];
+    }
+    catch(e){}
+    if (typeof current_value_420 === 'number'){
+        default_config['tools']['nextpnr']['seed'] = current_value_420;
+    }
+            
+    // tools -> nextpnr -> placer
+    let current_value_421 = undefined;
+    try {
+        current_value_421 = json_config['tools']['nextpnr']['placer'];
+    }
+    catch(e){}
+    if (typeof current_value_421 === 'string'){
+        default_config['tools']['nextpnr']['placer'] = current_value_421;
     }
             
     // tools -> nextpnr -> router
-    let current_value_419 = undefined;
+    let current_value_422 = undefined;
     try {
-        current_value_419 = json_config['tools']['nextpnr']['router'];
+        current_value_422 = json_config['tools']['nextpnr']['router'];
     }
     catch(e){}
-    if (typeof current_value_419 === 'string'){
-        default_config['tools']['nextpnr']['router'] = current_value_419;
+    if (typeof current_value_422 === 'string'){
+        default_config['tools']['nextpnr']['router'] = current_value_422;
     }
             
     // tools -> nextpnr -> extra_options
-    let current_value_420 = undefined;
+    let current_value_423 = undefined;
     try {
-        current_value_420 = json_config['tools']['nextpnr']['extra_options'];
+        current_value_423 = json_config['tools']['nextpnr']['extra_options'];
     }
     catch(e){}
-    if (Array.isArray(current_value_420)){
-        default_config['tools']['nextpnr']['extra_options'] = current_value_420;
+    if (Array.isArray(current_value_423)){
+        default_config['tools']['nextpnr']['extra_options'] = current_value_423;
     }
             
 

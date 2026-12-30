@@ -19,7 +19,8 @@ export function runTaskNextpnr(
 	}
 	const targetFamily = projectDefinition.config.tools.nextpnr.target_family;
 	const stableTarget = targetFamily === e_tools_nextpnr_target_family.ice40 ||
-		targetFamily === e_tools_nextpnr_target_family.ecp5;
+		targetFamily === e_tools_nextpnr_target_family.ecp5 ||
+		targetFamily === e_tools_nextpnr_target_family.gowin;
 	if (!stableTarget && (
 		taskType === e_taskType.NEXTPNR_GUI ||
 		taskType === e_taskType.NEXTPNR_PACK

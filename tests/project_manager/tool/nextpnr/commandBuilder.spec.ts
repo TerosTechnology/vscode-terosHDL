@@ -49,6 +49,41 @@ describe('nextpnr Command Builder', () => {
             ]);
         });
 
+        it('builds Gowin arguments with the device, the family and the CST file', () => {
+            const config = {
+                ...defaultConfig(),
+                target_family: e_tools_nextpnr_target_family.gowin,
+                gowin_device: 'GW1NR-LV9QN88PC6/I5',
+                gowin_family: 'GW1N-9C',
+                cst_file: 'board.cst',
+                freq: 27,
+                extra_options: ['--vopt sspi_as_gpio', '--vopt mspi_as_gpio']
+            };
+
+            expect(buildNextpnrArgs(config, 'design.json', 'nextpnr_out.json')).toEqual([
+                '--json', 'design.json',
+                '--device', 'GW1NR-LV9QN88PC6/I5',
+                '--vopt', 'family=GW1N-9C',
+                '--vopt', 'cst=board.cst',
+                '--write', 'nextpnr_out.json',
+                '--freq', '27',
+                '--seed', '1',
+                '--vopt', 'sspi_as_gpio',
+                '--vopt', 'mspi_as_gpio'
+            ]);
+        });
+
+        it('requires the device and the family for Gowin', () => {
+            const config = {
+                ...defaultConfig(),
+                target_family: e_tools_nextpnr_target_family.gowin,
+                gowin_device: 'GW1NR-LV9QN88PC6/I5'
+            };
+
+            expect(() => buildNextpnrArgs(config, 'design.json', 'nextpnr_out.json'))
+                .toThrow('gowin_device and gowin_family are required');
+        });
+
         it('uses the generic JSON output option and appends extra options', () => {
             const config = {
                 ...defaultConfig(),
@@ -264,6 +299,20 @@ describe('nextpnr Command Builder', () => {
                 'nextpnr_out.config',
                 'nextpnr_out.bit'
             )).toEqual(['--input', 'nextpnr_out.config', '--bit', 'nextpnr_out.bit']);
+        });
+
+        it('builds Gowin pack arguments with the device family', () => {
+            expect(buildPackArgs(
+                e_tools_nextpnr_target_family.gowin,
+                'nextpnr_out.json',
+                'nextpnr_out.fs',
+                'GW1N-9C'
+            )).toEqual(['-d', 'GW1N-9C', '-o', 'nextpnr_out.fs', 'nextpnr_out.json']);
+            expect(() => buildPackArgs(
+                e_tools_nextpnr_target_family.gowin,
+                'nextpnr_out.json',
+                'nextpnr_out.fs'
+            )).toThrow('gowin_family is required');
         });
 
         it('rejects generic target family for bitstream generation', () => {

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {e_tools_nextpnr_target_family, get_default_config} from '../../../../src/colibri/config/config_declaration';
-import {getConstraintsFile, validateJsonFile} from '../../../../src/colibri/project_manager/tool/nextpnr/utils';
+import {findProjectCstFile, getConstraintsFile, validateJsonFile} from '../../../../src/colibri/project_manager/tool/nextpnr/utils';
 
 describe('nextpnr utilities', () => {
     let tempDirectory: string;
@@ -111,6 +111,20 @@ describe('nextpnr utilities', () => {
                 e_tools_nextpnr_target_family.ecp5)).toThrow('.lpf extension');
         });
 
+        it('returns the CST file only for the Gowin family', () => {
+            const cstFile = createFile('board.cst');
+            expect(getConstraintsFile({
+                ...baseConfig(e_tools_nextpnr_target_family.gowin),
+                cst_file: cstFile
+            }, e_tools_nextpnr_target_family.gowin)).toBe(cstFile);
+            expect(() => getConstraintsFile({ ...baseConfig(), cst_file: cstFile },
+                e_tools_nextpnr_target_family.ice40)).toThrow('cst_file is only valid for the Gowin');
+            expect(() => getConstraintsFile({
+                ...baseConfig(e_tools_nextpnr_target_family.gowin),
+                pcf_file: createFile('board.pcf')
+            }, e_tools_nextpnr_target_family.gowin)).toThrow('not valid for the Gowin');
+        });
+
         it('rejects an unsupported target family', () => {
             expect(() => getConstraintsFile(
                 baseConfig('unknown' as e_tools_nextpnr_target_family),
@@ -124,6 +138,17 @@ describe('nextpnr utilities', () => {
                 ...baseConfig(),
                 target_family: e_tools_nextpnr_target_family.ice40
             }, e_tools_nextpnr_target_family.ecp5)).toThrow('does not match requested family');
+        });
+    });
+
+    describe('findProjectCstFile', () => {
+        it('returns the CST file of the project, or nothing if there is none', () => {
+            expect(findProjectCstFile(['/prj/top.v', '/prj/board.CST'])).toBe('/prj/board.CST');
+            expect(findProjectCstFile(['/prj/top.v'])).toBe('');
+        });
+
+        it('does not guess when there are several', () => {
+            expect(() => findProjectCstFile(['/prj/a.cst', '/prj/b.cst'])).toThrow('several CST files');
         });
     });
 });

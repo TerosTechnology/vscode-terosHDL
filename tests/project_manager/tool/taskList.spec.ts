@@ -54,11 +54,11 @@ describe('getTaskList', () => {
         ]);
     });
 
-    it('provides the same grouped task tree for stable ECP5', () => {
-        const tasks = getTaskList(
-            e_tools_general_select_tool.nextpnr,
-            e_tools_nextpnr_target_family.ecp5
-        );
+    it.each([
+        e_tools_nextpnr_target_family.ecp5,
+        e_tools_nextpnr_target_family.gowin
+    ])('provides the same grouped task tree for %s', (targetFamily) => {
+        const tasks = getTaskList(e_tools_general_select_tool.nextpnr, targetFamily);
 
         expect(tasks.map(task => task.name)).toEqual([
             e_taskType.OPENFOLDER,

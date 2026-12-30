@@ -26,6 +26,7 @@ describe('nextpnr Executor', () => {
         const pathBinaryCases: Array<[e_tools_nextpnr_target_family, string]> = [
             [e_tools_nextpnr_target_family.ice40, 'nextpnr-ice40'],
             [e_tools_nextpnr_target_family.ecp5, 'nextpnr-ecp5'],
+            [e_tools_nextpnr_target_family.gowin, 'nextpnr-himbaechel'],
             [e_tools_nextpnr_target_family.generic, 'nextpnr-generic'],
         ];
 
@@ -230,6 +231,10 @@ describe('nextpnr Executor', () => {
                 packer_installation_path: '',
                 installation_path: nextpnrDir
             })).toBe(packerPath);
+        });
+
+        it('uses gowin_pack for the Gowin target family', () => {
+            expect(getPackerBinary({ target_family: e_tools_nextpnr_target_family.gowin })).toBe('gowin_pack');
         });
 
         it('rejects generic target family', () => {

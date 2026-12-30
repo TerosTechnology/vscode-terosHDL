@@ -24,6 +24,9 @@ export function buildNextpnrArgs(
     const family = config.target_family;
     const pcfFile = config.pcf_file?.trim() ?? '';
     const lpfFile = config.lpf_file?.trim() ?? '';
+    const cstFile = config.cst_file?.trim() ?? '';
+    const gowinDevice = config.gowin_device?.trim() ?? '';
+    const gowinFamily = config.gowin_family?.trim() ?? '';
     const packageName = config.package?.trim() ?? '';
     const genericArchScript = config.generic_arch_script?.trim() ?? '';
     if (family !== e_tools_nextpnr_target_family.ice40 && pcfFile !== '') {
@@ -31,6 +34,9 @@ export function buildNextpnrArgs(
     }
     if (family !== e_tools_nextpnr_target_family.ecp5 && lpfFile !== '') {
         throw new Error('lpf_file is only valid for the ECP5 target family.');
+    }
+    if (family !== e_tools_nextpnr_target_family.gowin && cstFile !== '') {
+        throw new Error('cst_file is only valid for the Gowin target family.');
     }
     if (!Object.values(e_tools_nextpnr_ice40_device).includes(config.ice40_device)) {
         throw new Error(`Unsupported iCE40 device: ${config.ice40_device}`);
@@ -41,6 +47,10 @@ export function buildNextpnrArgs(
 
     if (family === e_tools_nextpnr_target_family.generic && genericArchScript === '') {
         throw new Error('generic_arch_script is required for the generic target family.');
+    }
+
+    if (family === e_tools_nextpnr_target_family.gowin && (gowinDevice === '' || gowinFamily === '')) {
+        throw new Error('gowin_device and gowin_family are required for the Gowin target family.');
     }
 
     if (!Number.isFinite(config.freq) || config.freq < 0) {
@@ -89,10 +99,12 @@ export function buildNextpnrArgs(
         '--asc': [e_tools_nextpnr_target_family.ice40],
         '--lpf': [e_tools_nextpnr_target_family.ecp5],
         '--textcfg': [e_tools_nextpnr_target_family.ecp5],
+        '--device': [e_tools_nextpnr_target_family.gowin],
+        '--vopt': [e_tools_nextpnr_target_family.gowin],
     };
     const managedOptions = new Set([
         '--json', '--asc', '--textcfg', '--write', '--pcf', '--lpf',
-        '--freq', '--seed', '--placer', '--router', '--gui', '--report', '--package', '--pre-pack',
+        '--freq', '--seed', '--placer', '--router', '--gui', '--report', '--package', '--pre-pack', '--device',
         '--hx1k', '--hx4k', '--hx8k', '--lp384', '--lp1k', '--lp4k', '--lp8k',
         '--up3k', '--up5k', '--u1k', '--u2k', '--u4k',
         '--12k', '--25k', '--45k', '--85k',
@@ -114,7 +126,8 @@ export function buildNextpnrArgs(
                 `${optionName} is managed by nextpnr configuration and cannot be repeated in extra_options.`
             );
         }
-        if (seenOptions.has(optionName)) {
+        // --vopt can be given several times, once per architecture option
+        if (seenOptions.has(optionName) && optionName !== '--vopt') {
             throw new Error(`Duplicate nextpnr option in extra_options: ${optionName}`);
         }
         seenOptions.add(optionName);
@@ -151,6 +164,13 @@ export function buildNextpnrArgs(
             args.push('--lpf', lpfFile);
         }
         args.push('--textcfg', outputFile);
+    } else if (family === e_tools_nextpnr_target_family.gowin) {
+        args.push('--device', gowinDevice);
+        args.push('--vopt', `family=${gowinFamily}`);
+        if (cstFile !== '') {
+            args.push('--vopt', `cst=${cstFile}`);
+        }
+        args.push('--write', outputFile);
     } else {
         args.push('--pre-pack', genericArchScript);
         args.push('--write', outputFile);
@@ -184,7 +204,8 @@ export function buildNextpnrArgs(
 export function buildPackArgs(
     family: e_tools_nextpnr_target_family,
     inputFile: string,
-    outputFile: string
+    outputFile: string,
+    gowinFamily = ''
 ): string[] {
     if (typeof inputFile !== 'string' || inputFile.trim() === '') {
         throw new Error('A non-empty input file is required for bitstream generation.');
@@ -198,6 +219,12 @@ export function buildPackArgs(
     }
     if (family === e_tools_nextpnr_target_family.ecp5) {
         return ['--input', inputFile, '--bit', outputFile];
+    }
+    if (family === e_tools_nextpnr_target_family.gowin) {
+        if (gowinFamily.trim() === '') {
+            throw new Error('gowin_family is required for bitstream generation.');
+        }
+        return ['-d', gowinFamily.trim(), '-o', outputFile, inputFile];
     }
     throw new Error('Bitstream generation is not supported for the generic target family.');
 }

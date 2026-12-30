@@ -237,6 +237,24 @@ describe('nextpnr tasks', () => {
         );
     }));
 
+    it('uses the CST file of the project sources for Gowin when cst_file is empty', () => {
+        const cstFile = path.join(tempDirectory, 'board.cst');
+        fs.writeFileSync(cstFile, '');
+        project.file_manager = { get: () => [{ name: '/src/top.v' }, { name: cstFile }] } as any;
+        project.config.tools.nextpnr.target_family = e_tools_nextpnr_target_family.gowin;
+        project.config.tools.yosys.synthesis_target = e_tools_yosys_synthesis_target.gowin;
+        project.config.tools.yosys.gowin_output_json = 'synthesis/netlist.json';
+
+        runNextpnrPnR(project, logger, callback);
+
+        expect(commandBuilder.buildNextpnrArgs).toHaveBeenCalledWith(
+            expect.objectContaining({ cst_file: cstFile }),
+            path.join(tempDirectory, 'synthesis/netlist.json'),
+            path.join(tempDirectory, 'nextpnr_out.json'),
+            { reportFile: 'nextpnr_report.json' }
+        );
+    });
+
     describe('runNextpnrPack', () => {
         it('reports a missing place-and-route output before invoking packer', (done) => {
             runNextpnrPack(project, logger, (processResult: p_result) => {
@@ -264,10 +282,18 @@ describe('nextpnr tasks', () => {
                 output: 'nextpnr_out.bit',
                 args: ['--input', 'nextpnr_out.config', '--bit', 'nextpnr_out.bit'],
                 binary: 'ecppack'
+            },
+            {
+                family: e_tools_nextpnr_target_family.gowin,
+                input: 'nextpnr_out.json',
+                output: 'nextpnr_out.fs',
+                args: ['-d', 'GW1N-9C', '-o', 'nextpnr_out.fs', 'nextpnr_out.json'],
+                binary: 'gowin_pack'
             }
         ].forEach(({ family, input, output, args, binary }) => {
             it(`runs packer for ${family} with expected arguments`, () => {
                 project.config.tools.nextpnr.target_family = family;
+                project.config.tools.nextpnr.gowin_family = 'GW1N-9C';
                 const inputPath = path.join(tempDirectory, input);
                 const outputPath = path.join(tempDirectory, output);
                 fs.writeFileSync(inputPath, 'content');
@@ -277,7 +303,7 @@ describe('nextpnr tasks', () => {
 
                 const result = runNextpnrPack(project, logger, callback);
 
-                expect(commandBuilder.buildPackArgs).toHaveBeenCalledWith(family, inputPath, outputPath);
+                expect(commandBuilder.buildPackArgs).toHaveBeenCalledWith(family, inputPath, outputPath, 'GW1N-9C');
                 expect(executor.getPackerBinary).toHaveBeenCalledWith(project.config.tools.nextpnr);
                 expect(executor.executeBinary).toHaveBeenCalledWith(
                     binary,
