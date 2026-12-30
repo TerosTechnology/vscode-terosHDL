@@ -806,7 +806,8 @@ export class Creator extends Section_creator_interface {
         for (let i = 0; i < generics.length; ++i) {
             const description = utils.normalize_description(generics[i].info.description);
             const name = this.remove_break_line(generics[i].info.name);
-            const type = this.remove_break_line(generics[i].type);
+            // The VHDL generics that are not constants have the declaration in the subtype
+            const type = this.remove_break_line(generics[i].subtype || generics[i].type);
             const default_value = this.remove_break_line(generics[i].default_value);
             table.push([
                 name,

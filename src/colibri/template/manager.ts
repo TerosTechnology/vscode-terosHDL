@@ -155,6 +155,8 @@ export class Template_manager {
         const template_options = {
             indent: indent, name: name,
             generic: generic, port: port,
+            // The types, functions, procedures and packages of VHDL-2008 are not constants
+            generic_constant: generic.filter(element => !element.subtype),
             instance_style: options.instance_style,
         };
         template = get_template(norm_language, template_type, template_options, header, options.clock_generation_style);
@@ -171,7 +173,9 @@ export class Template_manager {
         : common_hdl.Port_hdl[] {
 
         if (this.language === LANGUAGE.VHDL && template_type.includes("mix")) {
-            return this.adapt_port_to_verilog(port_list, is_generic);
+            // The types, functions, procedures and packages don't have an equivalent in Verilog
+            const verilog_list = port_list.filter(port_inst => is_generic === false || !port_inst.subtype);
+            return this.adapt_port_to_verilog(verilog_list, is_generic);
         }
         else if ((this.language === LANGUAGE.VERILOG || this.language === LANGUAGE.SYSTEMVERILOG)
             && template_type.includes("mix")) {

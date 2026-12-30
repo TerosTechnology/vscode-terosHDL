@@ -66,3 +66,55 @@ endmodule`;
         expect(result).not.toContain('x_t');
     });
 });
+
+describe('VHDL-2008 generics in the templates', () => {
+    const code = `
+entity edge_wrapper is
+    generic (
+        type data_t;
+        W : integer := 3;
+        function edge_detector(signal s: std_logic; --! signal
+            n : integer) return boolean
+    );
+    port (
+        clk: in std_logic;
+        data_out: out std_logic
+    );
+end entity;`;
+
+    it('Instance', async () => {
+        for (const template of ['hdl_element_instance', 'hdl_element_instance_vhdl_new']) {
+            const result = await generate(code, LANGUAGE.VHDL, template);
+            expect(result).toContain(`  generic map (
+    data_t => data_t,
+    W => W,
+    edge_detector => edge_detector
+  )`);
+        }
+    });
+
+    it('Component', async () => {
+        const result = await generate(code, LANGUAGE.VHDL, 'hdl_element_component');
+        expect(result).toContain(`  generic (
+    type data_t;
+    W : integer;
+    function edge_detector(signal s: std_logic; n : integer) return boolean
+  );`);
+    });
+
+    it('Signals and testbench', async () => {
+        for (const template of ['hdl_element_signal', 'testbench_normal', 'testbench_vunit']) {
+            const result = await generate(code, LANGUAGE.VHDL, template);
+            expect(result).toContain('constant W : integer := 3;');
+            expect(result).not.toContain('constant data_t');
+            expect(result).not.toContain('constant edge_detector');
+        }
+    });
+
+    it('The Verilog instance only has the constants', async () => {
+        const result = await generate(code, LANGUAGE.VHDL, 'hdl_element_mix_instance');
+        expect(result).toContain('.W');
+        expect(result).not.toContain('edge_detector');
+        expect(result).not.toContain('data_t');
+    });
+});
