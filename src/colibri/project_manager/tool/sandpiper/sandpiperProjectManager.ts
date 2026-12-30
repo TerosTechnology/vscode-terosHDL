@@ -70,7 +70,7 @@ export class SandpiperProjectManager extends Project_manager {
         await prj.restore_project_files(jsonContent, reference_path);
         // Toplevel
 
-        if (jsonContent.toplevel !== undefined) {
+        if (jsonContent.toplevel) {
             const toplevel_path = file_utils.get_absolute_path(file_utils.get_directory(reference_path),
                 jsonContent.toplevel);
             if (file_utils.check_if_path_exist(toplevel_path)) {
