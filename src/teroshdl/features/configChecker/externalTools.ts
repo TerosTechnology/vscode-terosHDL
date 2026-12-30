@@ -173,7 +173,8 @@ export async function checkExternalToolManager(currentConfig: e_config) {
             }
 
             if (targetFamily === e_tools_nextpnr_target_family.ice40 ||
-                targetFamily === e_tools_nextpnr_target_family.ecp5) {
+                targetFamily === e_tools_nextpnr_target_family.ecp5 ||
+                targetFamily === e_tools_nextpnr_target_family.gowin) {
                 const packerInstallationPath = currentConfig.tools.nextpnr.packer_installation_path?.trim() ||
                     installationPath;
                 const packerBinary = PACKER_BINARY_BY_FAMILY[targetFamily];

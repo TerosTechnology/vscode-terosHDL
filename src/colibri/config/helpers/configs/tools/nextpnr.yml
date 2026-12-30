@@ -9,7 +9,7 @@ installation_path:
   value: ""
 
 packer_installation_path:
-  description: "Directory containing icepack/ecppack. Empty = use the nextpnr installation directory, or PATH if that is also empty:"
+  description: "Directory containing icepack/ecppack/gowin_pack. Empty = use the nextpnr installation directory, or PATH if that is also empty:"
   type: string
   value: ""
 
@@ -19,6 +19,7 @@ target_family:
   options:
     ice40: "iCE40"
     ecp5: "ECP5"
+    gowin: "Gowin"
     generic: "Generic"
   value: ice40
 
@@ -56,8 +57,18 @@ ecp5_device:
     ecp5_um5g_85k: "UM5G-85K"
   value: ecp5_45k
 
+gowin_device:
+  description: "Gowin part number, required for Gowin targets (e.g. GW1NR-LV9QN88PC6/I5 for the Tang Nano 9K):"
+  type: string
+  value: ""
+
+gowin_family:
+  description: "Gowin device family, required for Gowin targets (e.g. GW1N-9C for the Tang Nano 9K):"
+  type: string
+  value: ""
+
 package:
-  description: "Device package. Empty = nextpnr default for the device. iCE40: lowercase (e.g. sg48, tq144); ECP5: uppercase (e.g. CABGA381):"
+  description: "Device package (iCE40 and ECP5). Empty = nextpnr default for the device. iCE40: lowercase (e.g. sg48, tq144); ECP5: uppercase (e.g. CABGA381):"
   type: string
   value: ""
 
@@ -83,6 +94,11 @@ pcf_file:
 
 lpf_file:
   description: "LPF pin constraints file (ECP5 only; leave empty if unused):"
+  type: string
+  value: ""
+
+cst_file:
+  description: "CST pin constraints file (Gowin only). Empty = use the .cst file of the project sources:"
   type: string
   value: ""
 

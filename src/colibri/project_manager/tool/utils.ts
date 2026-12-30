@@ -154,7 +154,8 @@ export function getTaskList(
             }
         ];
         const isStable = targetFamily === e_tools_nextpnr_target_family.ice40 ||
-            targetFamily === e_tools_nextpnr_target_family.ecp5;
+            targetFamily === e_tools_nextpnr_target_family.ecp5 ||
+            targetFamily === e_tools_nextpnr_target_family.gowin;
         if (!isStable) {
             base.push({
                 name: e_taskType.NEXTPNR_PNR,

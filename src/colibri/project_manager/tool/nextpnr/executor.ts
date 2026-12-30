@@ -15,12 +15,14 @@ export type t_nextpnr_executor_config = Partial<Pick<e_tools_nextpnr,
 export const NEXTPNR_BINARY_BY_FAMILY: Record<e_tools_nextpnr_target_family, string> = {
     [e_tools_nextpnr_target_family.ice40]: 'nextpnr-ice40',
     [e_tools_nextpnr_target_family.ecp5]: 'nextpnr-ecp5',
+    [e_tools_nextpnr_target_family.gowin]: 'nextpnr-himbaechel',
     [e_tools_nextpnr_target_family.generic]: 'nextpnr-generic',
 };
 
 export const PACKER_BINARY_BY_FAMILY: Partial<Record<e_tools_nextpnr_target_family, string>> = {
     [e_tools_nextpnr_target_family.ice40]: 'icepack',
     [e_tools_nextpnr_target_family.ecp5]: 'ecppack',
+    [e_tools_nextpnr_target_family.gowin]: 'gowin_pack',
 };
 
 export function quoteArgs(args: string[]): string[] {

@@ -46,6 +46,7 @@ export function getConstraintsFile(
 ): string | null {
 	const pcfFile = config.pcf_file?.trim() ?? '';
 	const lpfFile = config.lpf_file?.trim() ?? '';
+	const cstFile = config.cst_file?.trim() ?? '';
 
 	if (!Object.values(e_tools_nextpnr_target_family).includes(targetFamily)) {
 		throw new Error(`Unsupported nextpnr target family: ${targetFamily}`);
@@ -54,6 +55,10 @@ export function getConstraintsFile(
 		throw new Error(
 			`Configured target family (${config.target_family}) does not match requested family (${targetFamily}).`
 		);
+	}
+
+	if (targetFamily !== e_tools_nextpnr_target_family.gowin && cstFile !== '') {
+		throw new Error('cst_file is only valid for the Gowin target family.');
 	}
 
 	let configuredFile = '';
@@ -70,6 +75,12 @@ export function getConstraintsFile(
 		}
 		configuredFile = lpfFile;
 		expectedExtension = '.lpf';
+	} else if (targetFamily === e_tools_nextpnr_target_family.gowin) {
+		if (pcfFile !== '' || lpfFile !== '') {
+			throw new Error('pcf_file and lpf_file are not valid for the Gowin target family.');
+		}
+		configuredFile = cstFile;
+		expectedExtension = '.cst';
 	} else if (pcfFile !== '' || lpfFile !== '') {
 		throw new Error('Constraint files are not supported for the generic target family.');
 	} else {
@@ -90,4 +101,18 @@ export function getConstraintsFile(
 	}
 
 	return configuredFile;
+}
+
+/**
+ * Look for the Gowin constraints file in the project sources. It is used when
+ * cst_file is not configured, so a project only has to include its .cst file.
+ */
+export function findProjectCstFile(sources: string[]): string {
+	const cstFiles = sources.filter(source => file_utils.check_file_extension(source, '.cst', false));
+	if (cstFiles.length > 1) {
+		throw new Error(
+			`The project has several CST files (${cstFiles.join(', ')}). Choose one in cst_file.`
+		);
+	}
+	return cstFiles[0] ?? '';
 }

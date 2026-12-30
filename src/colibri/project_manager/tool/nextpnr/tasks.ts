@@ -8,9 +8,34 @@ import {
 } from '../../../config/config_declaration';
 import { buildNextpnrArgs, buildPackArgs } from './commandBuilder';
 import { executeBinary, executeCommand, getPackerBinary } from './executor';
-import { getConstraintsFile, validateJsonFile } from './utils';
+import { findProjectCstFile, getConstraintsFile, validateJsonFile } from './utils';
 import { LoggerBase } from '../../../logger/logger';
 import * as fs from 'fs';
+
+/** Extension of the Place & Route output (nextpnr_out.*) of each family. */
+const PNR_EXTENSION: Record<e_tools_nextpnr_target_family, string> = {
+	[e_tools_nextpnr_target_family.ice40]: 'asc',
+	[e_tools_nextpnr_target_family.ecp5]: 'config',
+	[e_tools_nextpnr_target_family.gowin]: 'json',
+	[e_tools_nextpnr_target_family.generic]: 'json'
+};
+
+/** Extension of the bitstream (nextpnr_out.*). Families without packer are not here. */
+const BITSTREAM_EXTENSION: Partial<Record<e_tools_nextpnr_target_family, string>> = {
+	[e_tools_nextpnr_target_family.ice40]: 'bin',
+	[e_tools_nextpnr_target_family.ecp5]: 'bit',
+	[e_tools_nextpnr_target_family.gowin]: 'fs'
+};
+
+/** Yosys setting with the JSON netlist of each synthesis target. */
+const YOSYS_JSON_FIELD: Record<
+	e_tools_yosys_synthesis_target,
+	'ice40_output_json' | 'ecp5_output_json' | 'gowin_output_json'
+> = {
+	[e_tools_yosys_synthesis_target.ice40]: 'ice40_output_json',
+	[e_tools_yosys_synthesis_target.ecp5]: 'ecp5_output_json',
+	[e_tools_yosys_synthesis_target.gowin]: 'gowin_output_json'
+};
 
 function createErrorResult(command: string, errorMessage: string): p_result {
 	return {
@@ -52,20 +77,13 @@ function resolveJsonInput(projectDefinition: t_project_definition): string {
 		throw new Error('json_file is required for the generic target family.');
 	}
 
-	let configuredJson = '';
-
-	if (yosysConfig.synthesis_target === e_tools_yosys_synthesis_target.ice40) {
-		configuredJson = yosysConfig.ice40_output_json;
-	} else if (yosysConfig.synthesis_target === e_tools_yosys_synthesis_target.ecp5) {
-		configuredJson = yosysConfig.ecp5_output_json;
-	} else {
+	const field = YOSYS_JSON_FIELD[yosysConfig.synthesis_target];
+	if (field === undefined) {
 		throw new Error(`Unsupported Yosys synthesis target: ${yosysConfig.synthesis_target}`);
 	}
 
+	const configuredJson = yosysConfig[field];
 	if (typeof configuredJson !== 'string' || configuredJson.trim() === '') {
-		const field = yosysConfig.synthesis_target === e_tools_yosys_synthesis_target.ice40
-			? 'ice40_output_json'
-			: 'ecp5_output_json';
 		throw new Error(
 			`No Yosys JSON output is configured (${field}). Configure it and run Yosys synthesis before nextpnr.`
 		);
@@ -107,20 +125,18 @@ function runNextpnr(
 			...config,
 			pcf_file: resolveProjectPath(projectDefinition.project_disk_path, config.pcf_file),
 			lpf_file: resolveProjectPath(projectDefinition.project_disk_path, config.lpf_file),
+			cst_file: resolveCstFile(projectDefinition),
 			generic_arch_script: resolveProjectPath(projectDefinition.project_disk_path, config.generic_arch_script)
 		};
 		const constraintsFile = getConstraintsFile(constraintsConfig, config.target_family);
-		const outputExtension = config.target_family === e_tools_nextpnr_target_family.ice40
-			? 'asc'
-			: config.target_family === e_tools_nextpnr_target_family.ecp5
-				? 'config'
-				: 'json';
+		const outputExtension = PNR_EXTENSION[config.target_family];
 		const outputFile = path.join(projectDefinition.project_disk_path, `nextpnr_out.${outputExtension}`);
 		const commandConfig = constraintsFile
 			? {
 				...constraintsConfig,
 				pcf_file: config.target_family === e_tools_nextpnr_target_family.ice40 ? constraintsFile : '',
-				lpf_file: config.target_family === e_tools_nextpnr_target_family.ecp5 ? constraintsFile : ''
+				lpf_file: config.target_family === e_tools_nextpnr_target_family.ecp5 ? constraintsFile : '',
+				cst_file: config.target_family === e_tools_nextpnr_target_family.gowin ? constraintsFile : ''
 			}
 			: constraintsConfig;
 		const args = buildNextpnrArgs(commandConfig, jsonFile, outputFile, options);
@@ -139,6 +155,14 @@ function resolveProjectPath(projectPath: string, filePath: string): string {
 	return path.resolve(projectPath, filePath);
 }
 
+function resolveCstFile(projectDefinition: t_project_definition): string {
+	const { cst_file: cstFile, target_family: targetFamily } = projectDefinition.config.tools.nextpnr;
+	if (targetFamily !== e_tools_nextpnr_target_family.gowin || cstFile.trim() !== '') {
+		return resolveProjectPath(projectDefinition.project_disk_path, cstFile);
+	}
+	return findProjectCstFile(projectDefinition.file_manager.get().map(file => file.name));
+}
+
 /** Run nextpnr place-and-route from the JSON output configured in Yosys. */
 export function runNextpnrPnR(
 	projectDefinition: t_project_definition,
@@ -150,6 +174,7 @@ export function runNextpnrPnR(
 		'nextpnr_out.config',
 		'nextpnr_out.bit',
 		'nextpnr_out.bin',
+		'nextpnr_out.fs',
 		'nextpnr_out.json',
 		'nextpnr_report.json'
 	];
@@ -254,28 +279,24 @@ export function runNextpnrPack(
 ): ChildProcess {
 	try {
 		const targetFamily = projectDefinition.config.tools.nextpnr.target_family;
-		const inputExtension = targetFamily === e_tools_nextpnr_target_family.ice40
-			? 'asc'
-			: targetFamily === e_tools_nextpnr_target_family.ecp5
-				? 'config'
-				: '';
-		const outputExtension = targetFamily === e_tools_nextpnr_target_family.ice40
-			? 'bin'
-			: targetFamily === e_tools_nextpnr_target_family.ecp5
-				? 'bit'
-				: '';
+		const outputExtension = BITSTREAM_EXTENSION[targetFamily];
 
-		if (inputExtension === '' || outputExtension === '') {
+		if (outputExtension === undefined) {
 			throw new Error('Bitstream generation is not supported for the generic target family.');
 		}
 
-		const inputPath = path.join(projectDefinition.project_disk_path, `nextpnr_out.${inputExtension}`);
+		const inputPath = path.join(projectDefinition.project_disk_path, `nextpnr_out.${PNR_EXTENSION[targetFamily]}`);
 		if (!fs.existsSync(inputPath) || !fs.statSync(inputPath).isFile()) {
 			throw new Error(`Place & Route output not found (${inputPath}). Run Place & Route first.`);
 		}
 
 		const outputPath = path.join(projectDefinition.project_disk_path, `nextpnr_out.${outputExtension}`);
-		const args = buildPackArgs(targetFamily, inputPath, outputPath);
+		const args = buildPackArgs(
+			targetFamily,
+			inputPath,
+			outputPath,
+			projectDefinition.config.tools.nextpnr.gowin_family
+		);
 		const binary = getPackerBinary(projectDefinition.config.tools.nextpnr);
 
 		return executeBinary(binary, args, projectDefinition.project_disk_path, (result: p_result) => {

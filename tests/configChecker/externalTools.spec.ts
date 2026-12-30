@@ -69,6 +69,14 @@ describe('nextpnr Verify Setup', () => {
                 ['--version']
             );
         }
+        if (targetFamily === e_tools_nextpnr_target_family.gowin) {
+            expect(mockedCheckBinary).toHaveBeenCalledWith(
+                'nextpnr packer',
+                '/tools/nextpnr',
+                'gowin_pack',
+                ['--version']
+            );
+        }
         if (targetFamily === e_tools_nextpnr_target_family.generic) {
             expect(mockedCheckBinary).not.toHaveBeenCalledWith(
                 'nextpnr packer',
@@ -86,6 +94,10 @@ describe('nextpnr Verify Setup', () => {
 
     it('checks the executable for target family ecp5', async () => {
         await expectExecutableCheckForFamily(e_tools_nextpnr_target_family.ecp5, 'nextpnr-ecp5');
+    });
+
+    it('checks the executable for target family gowin', async () => {
+        await expectExecutableCheckForFamily(e_tools_nextpnr_target_family.gowin, 'nextpnr-himbaechel');
     });
 
     it('checks the executable for target family generic', async () => {

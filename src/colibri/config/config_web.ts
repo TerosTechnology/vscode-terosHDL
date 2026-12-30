@@ -6029,7 +6029,7 @@ body.vscode-high-contrast {
                   
                     <div class="setting-item">
                         <div class="setting-item-label">
-                            Directory containing icepack/ecppack. Empty = use the nextpnr installation directory, or PATH if that is also empty:
+                            Directory containing icepack/ecppack/gowin_pack. Empty = use the nextpnr installation directory, or PATH if that is also empty:
                             <span class="markConfig" id="mark_tools-nextpnr-packer_installation_path"></span>
                         </div>
                             <input class="setting-input-box" id="tools-nextpnr-packer_installation_path" value="">
@@ -6045,6 +6045,7 @@ body.vscode-high-contrast {
                             <select class="setting-select-box" id="tools-nextpnr-target_family">
                                       <option value='ice40'>iCE40</option>
                                       <option value='ecp5'>ECP5</option>
+                                      <option value='gowin'>Gowin</option>
                                       <option value='generic'>Generic</option>
                             </select>
                         </div>
@@ -6099,7 +6100,25 @@ body.vscode-high-contrast {
                   
                     <div class="setting-item">
                         <div class="setting-item-label">
-                            Device package. Empty = nextpnr default for the device. iCE40: lowercase (e.g. sg48, tq144); ECP5: uppercase (e.g. CABGA381):
+                            Gowin part number, required for Gowin targets (e.g. GW1NR-LV9QN88PC6/I5 for the Tang Nano 9K):
+                            <span class="markConfig" id="mark_tools-nextpnr-gowin_device"></span>
+                        </div>
+                            <input class="setting-input-box" id="tools-nextpnr-gowin_device" value="">
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            Gowin device family, required for Gowin targets (e.g. GW1N-9C for the Tang Nano 9K):
+                            <span class="markConfig" id="mark_tools-nextpnr-gowin_family"></span>
+                        </div>
+                            <input class="setting-input-box" id="tools-nextpnr-gowin_family" value="">
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            Device package (iCE40 and ECP5). Empty = nextpnr default for the device. iCE40: lowercase (e.g. sg48, tq144); ECP5: uppercase (e.g. CABGA381):
                             <span class="markConfig" id="mark_tools-nextpnr-package"></span>
                         </div>
                             <input class="setting-input-box" id="tools-nextpnr-package" value="">
@@ -6144,6 +6163,15 @@ body.vscode-high-contrast {
                             <span class="markConfig" id="mark_tools-nextpnr-lpf_file"></span>
                         </div>
                             <input class="setting-input-box" id="tools-nextpnr-lpf_file" value="">
+                    </div>
+                  
+                  
+                    <div class="setting-item">
+                        <div class="setting-item-label">
+                            CST pin constraints file (Gowin only). Empty = use the .cst file of the project sources:
+                            <span class="markConfig" id="mark_tools-nextpnr-cst_file"></span>
+                        </div>
+                            <input class="setting-input-box" id="tools-nextpnr-cst_file" value="">
                     </div>
                   
                   
@@ -7998,6 +8026,10 @@ body.vscode-high-contrast {
     config["tools"]["nextpnr"]["ice40_device"] = element_value
     element_value = document.getElementById("tools-nextpnr-ecp5_device").value;
     config["tools"]["nextpnr"]["ecp5_device"] = element_value
+    element_value = document.getElementById("tools-nextpnr-gowin_device").value;
+    config["tools"]["nextpnr"]["gowin_device"] = element_value
+    element_value = document.getElementById("tools-nextpnr-gowin_family").value;
+    config["tools"]["nextpnr"]["gowin_family"] = element_value
     element_value = document.getElementById("tools-nextpnr-package").value;
     config["tools"]["nextpnr"]["package"] = element_value
     element_value = document.getElementById("tools-nextpnr-json_file").value;
@@ -8009,6 +8041,8 @@ body.vscode-high-contrast {
     config["tools"]["nextpnr"]["pcf_file"] = element_value
     element_value = document.getElementById("tools-nextpnr-lpf_file").value;
     config["tools"]["nextpnr"]["lpf_file"] = element_value
+    element_value = document.getElementById("tools-nextpnr-cst_file").value;
+    config["tools"]["nextpnr"]["cst_file"] = element_value
     element_value = parseInt(document.getElementById("tools-nextpnr-freq").value, 10);
     config["tools"]["nextpnr"]["freq"] = element_value
     config["tools"]["nextpnr"]["section_placement_routing"] = element_value
@@ -9254,6 +9288,12 @@ body.vscode-high-contrast {
     if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["ecp5_device"] !== undefined) {
         document.getElementById("tools-nextpnr-ecp5_device").value = config["tools"]["nextpnr"]["ecp5_device"];
     }
+    if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["gowin_device"] !== undefined) {
+        document.getElementById("tools-nextpnr-gowin_device").value = config["tools"]["nextpnr"]["gowin_device"];
+    }
+    if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["gowin_family"] !== undefined) {
+        document.getElementById("tools-nextpnr-gowin_family").value = config["tools"]["nextpnr"]["gowin_family"];
+    }
     if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["package"] !== undefined) {
         document.getElementById("tools-nextpnr-package").value = config["tools"]["nextpnr"]["package"];
     }
@@ -9268,6 +9308,9 @@ body.vscode-high-contrast {
     }
     if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["lpf_file"] !== undefined) {
         document.getElementById("tools-nextpnr-lpf_file").value = config["tools"]["nextpnr"]["lpf_file"];
+    }
+    if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["cst_file"] !== undefined) {
+        document.getElementById("tools-nextpnr-cst_file").value = config["tools"]["nextpnr"]["cst_file"];
     }
     if (config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["freq"] !== undefined) {
         document.getElementById("tools-nextpnr-freq").value = config["tools"]["nextpnr"]["freq"];
@@ -11335,6 +11378,16 @@ body.vscode-high-contrast {
     }
     document.getElementById("mark_tools-nextpnr-ecp5_device").innerHTML = mark;
     mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["gowin_device"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-nextpnr-gowin_device").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["gowin_family"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-nextpnr-gowin_family").innerHTML = mark;
+    mark = "";
     if (projectName !== undefined && config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["package"] !== undefined) {
       mark = MODIFIEDMSG;
     }
@@ -11359,6 +11412,11 @@ body.vscode-high-contrast {
       mark = MODIFIEDMSG;
     }
     document.getElementById("mark_tools-nextpnr-lpf_file").innerHTML = mark;
+    mark = "";
+    if (projectName !== undefined && config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["cst_file"] !== undefined) {
+      mark = MODIFIEDMSG;
+    }
+    document.getElementById("mark_tools-nextpnr-cst_file").innerHTML = mark;
     mark = "";
     if (projectName !== undefined && config["tools"] && config["tools"]["nextpnr"] && config["tools"]["nextpnr"]["freq"] !== undefined) {
       mark = MODIFIEDMSG;
