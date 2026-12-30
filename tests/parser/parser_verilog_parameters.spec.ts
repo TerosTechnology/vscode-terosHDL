@@ -74,4 +74,25 @@ endmodule`;
             ['C', 'int', '3', ''],
         ]);
     });
+
+    it('Type parameters', async () => {
+        const code = `
+module mapping #(
+    parameter type x_t = type(logic[1:-14]), //! x data type
+    parameter type y_t = logic [7:0], //! y data type
+    parameter type z_t,
+    parameter int W = 3
+)(
+    input logic clock,
+    output logic o_done
+);
+endmodule`;
+        expect(await get_parameters(code)).toEqual([
+            ['x_t', 'type', 'type(logic[1:-14])', 'x data type'],
+            ['y_t', 'type', 'logic [7:0]', 'y data type'],
+            ['z_t', 'type', '', ''],
+            ['W', 'int', '3', ''],
+        ]);
+        expect(await get_port_names(code)).toEqual(['clock', 'o_done']);
+    });
 });
