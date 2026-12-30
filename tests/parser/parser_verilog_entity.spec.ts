@@ -511,7 +511,7 @@ describe('Check entity Verilog', function () {
                     name: "q",
                     description: ""
                 },
-                type: "reg [clog2(clk_freq_hz)]"
+                type: "reg [$clog2(clk_freq_hz)]"
             };
             check_signal(actual, expected);
         });

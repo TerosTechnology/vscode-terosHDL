@@ -60,8 +60,6 @@ export class Verilog_parser extends Ts_base_parser implements Parser_base {
     }
 
     public get_all(code: string, comment_symbol: string): Hdl_element {
-        code = code.replace(/\$clog2/g, 'clog2');
-
         this.comment_symbol = comment_symbol;
         let hdl_element = new Hdl_element(LANGUAGE.VERILOG, common_hdl.TYPE_HDL_ELEMENT.ENTITY);
 
@@ -71,7 +69,7 @@ export class Verilog_parser extends Ts_base_parser implements Parser_base {
 
         try {
             const lines = this.fileLines(code);
-            const tree = this.parser.parse(code);
+            const tree = utils.parse_code(this.parser, code);
             //comments
             const comments = utils.get_comments(tree.rootNode, lines);
             const module_header = utils.search_multiple_in_tree(tree.rootNode, 'module_header');

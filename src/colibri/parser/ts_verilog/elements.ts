@@ -453,7 +453,7 @@ export function get_constants(tree: any, lines: any): common_hdl.Constant_hdl[] 
                     description: ""
                 },
                 type: get_constant_type(inputs[x], lines),
-                default_value: get_constant_default(arr2[x2], lines),
+                default_value: get_assignment_value(arr2[x2], lines),
             };
             items.push(item);
         }
@@ -479,13 +479,13 @@ function get_constant_type(input: any, lines: any): string {
     return input_name;
 }
 
-function get_constant_default(input: any, lines: any): string {
-    const arr = utils_hdl.search_multiple_in_tree(input, 'constant_param_expression');
-    if (arr.length === 0) {
+/** Get the text after the "=" */
+function get_assignment_value(assignment: any, lines: any): string {
+    const equal = utils_hdl.get_item_from_childs(assignment, '=');
+    if (equal === undefined) {
         return "";
     }
-    const input_name = utils_hdl.extract_data(arr[0], lines);
-    return input_name;
+    return utils_hdl.extract_data({ startPosition: equal.endPosition, endPosition: assignment.endPosition }, lines).trim();
 }
 
 export function get_ansi_constants(p: any, lines: any, general_comments: any,
@@ -868,33 +868,12 @@ export function get_generics(tree: any, lines: any, comments: any, ansi: any, co
                 direction: "",
                 inline_comment: "",
                 over_comment: "",
-                default_value: is_type ? get_type_default(assignment, lines) : get_generic_default(assignment, lines),
+                default_value: get_assignment_value(assignment, lines),
             };
             items.push(item);
         }
     }
     return items;
-}
-
-function get_generic_default(input: any, lines: any): string {
-    const arr = utils_hdl.search_multiple_in_tree(input, 'constant_param_expression');
-    const arr_error = utils_hdl.search_multiple_in_tree(input, 'ERROR');
-    if (arr.length === 0) {
-        return "undefined";
-    }
-
-    let input_error = "";
-    for (const err of arr_error) {
-        input_error += err.text + " ";
-    }
-
-    const input_value = utils_hdl.extract_data(arr[0], lines);
-    return input_error + input_value;
-}
-
-function get_type_default(input: any, lines: any): string {
-    const type = utils_hdl.get_item_from_childs(input, 'data_type');
-    return type === undefined ? "" : utils_hdl.extract_data(type, lines);
 }
 
 function get_generic_kind(port: any, lines: any): string {
