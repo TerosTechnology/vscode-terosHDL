@@ -12,27 +12,37 @@ export type t_openfpgaloader_board_result = {
     msg: string;
 };
 
+// openFPGALoader >= 1.0 prints this instead of leaving the column empty
+const UNDEFINED_VALUE = 'Undefined';
+
+/**
+ * Parses the output of openFPGALoader --list-boards. The columns depend on the version:
+ *   - 0.x: board name, cable name (empty if the board has no default cable)
+ *   - 1.x: board name, cable name, FPGA part ("Undefined" if there is no value)
+ */
 export function parseBoardList(stdout: string): t_openfpgaloader_board[] {
     const boards: t_openfpgaloader_board[] = [];
+    let maxColumns = 2;
 
     for (const line of stdout.split(/\r?\n/)) {
         const trimmedLine = line.trim();
 
-        if (
-            trimmedLine === '' ||
-            trimmedLine === 'empty' ||
-            trimmedLine.startsWith('board name')
-        ) {
+        if (trimmedLine === '' || trimmedLine === 'empty') {
+            continue;
+        }
+
+        if (trimmedLine.startsWith('board name')) {
+            maxColumns = trimmedLine.includes('fpga_part') ? 3 : 2;
             continue;
         }
 
         const columns = trimmedLine.split(/\s+/);
-        if (columns.length > 2) {
+        if (columns.length > maxColumns) {
             continue;
         }
 
         const name = columns[0];
-        const cable = columns[1] ?? '';
+        const cable = columns[1] === undefined || columns[1] === UNDEFINED_VALUE ? '' : columns[1];
 
         boards.push({ name, cable });
     }
