@@ -19,7 +19,8 @@
 
 import * as vscode from "vscode";
 import { get_icon } from "../utils";
-import { get_filename } from "colibri/utils/file_utils";
+import { get_filename, get_language_from_filepath } from "colibri/utils/file_utils";
+import { LANGUAGE } from "colibri/common/general";
 import { Multi_project_manager } from "colibri/project_manager/multi_project_manager";
 
 export const VIEW_ID = "teroshdl-view-dependency";
@@ -27,19 +28,28 @@ export const VIEW_ID = "teroshdl-view-dependency";
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Elements
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+function get_icon_name(path: string): string {
+    const language = get_language_from_filepath(path);
+    if (language === LANGUAGE.VHDL) {
+        return "vhdl";
+    }
+    return language === LANGUAGE.SYSTEMVERILOG ? "systemverilog" : "verilog";
+}
+
 export class Dependency extends vscode.TreeItem {
     public children: any[] | undefined;
-    public iconPath = get_icon("verilog");
     public contextValue = "dependency";
     // Element
     private path: string;
-    // private entity_name: string;
 
     constructor(path: string, entity_name: string, children?: any[]) {
+        // The entity name is the file name when the file has no design units
         super(
-            get_filename(entity_name, true),
-            children === undefined ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Collapsed
+            entity_name === get_filename(path) ? get_filename(path, false) : entity_name,
+            vscode.TreeItemCollapsibleState.Collapsed
         );
+        this.description = get_filename(path);
+        this.iconPath = get_icon(get_icon_name(path));
         // Common
         this.children = children;
         // Element
@@ -119,34 +129,14 @@ export class ProjectProvider extends BaseTreeDataProvider<TreeItem> {
             return [];
         }
 
-
-
-
-
         // Dependencie view
         const dependency_view = this.get_dep_view(current_dep);
 
         if (element) {
-            
-            dependency_view.forEach(item => {
-
-                const filename = item.label?.toString() || '';
-
-                if (filename.endsWith(".vhd")) {
-                    item.iconPath = get_icon("vhdl");
-                    item.label = filename.slice(0, -4);
-                }
-                else if (filename.endsWith(".v")) {
-                    item.label = filename.slice(0, -2);
-                    item.iconPath = get_icon("verilog");
-                }
-
-                item.description = filename;
-            });
             return dependency_view;
         }
         else {
-            return [new Dependency((current_dep).filename, (current_dep).entity, dependency_view)];
+            return [new Dependency(current_dep.filename, current_dep.entity, dependency_view)];
         }
     }
 
@@ -204,7 +194,8 @@ export class ProjectProvider extends BaseTreeDataProvider<TreeItem> {
         const dependency_view: Dependency[] = [];
         if (deps.dependencies !== undefined) {
             deps.dependencies.forEach(dep => {
-                dependency_view.push(new Dependency(dep, dep));
+                const element = this.hdl_tree?.find(item => item.filename === dep);
+                dependency_view.push(new Dependency(dep, element?.entity ?? get_filename(dep)));
             });
         }
         return dependency_view;
@@ -234,7 +225,7 @@ export class ProjectProvider extends BaseTreeDataProvider<TreeItem> {
             // Dependencie view
             const dependency_view = this.get_dep_view(current_dep);
 
-            this.data = [new Dependency((<any>current_dep).filename, (<any>current_dep).entity, dependency_view)];
+            this.data = [new Dependency(current_dep.filename, current_dep.entity, dependency_view)];
         } catch (error) {
             this.data = [];
         }
