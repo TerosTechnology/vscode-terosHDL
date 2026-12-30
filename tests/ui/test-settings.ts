@@ -38,7 +38,7 @@ describe("TerosHDL Global Settings", () => {
     const view = await editorView.openEditor("TerosHDL Global Settings") as unknown as WebView;
     await view.switchToFrame(15000);
     try {
-      await (await view.findWebElement(By.id("btn-linter-vhdlls"))).click();
+      await clickButton(view, "#btn-linter-vhdlls");
       return await action(view);
     } finally {
       await view.switchBack();
@@ -56,13 +56,18 @@ describe("TerosHDL Global Settings", () => {
       15000, `The table does not have the rows ${JSON.stringify(expected)}`);
   }
 
+  // Clicked from the page because in a small window other elements can be over the button
+  async function clickButton(view: WebView, selector: string): Promise<void> {
+    await view.getDriver().executeScript("arguments[0].click()", await view.findWebElement(By.css(selector)));
+  }
+
   async function addRow(view: WebView): Promise<void> {
-    await (await view.findWebElement(By.css(`button[onclick="add_table_row('${TABLE}')"]`))).click();
+    await clickButton(view, `button[onclick="add_table_row('${TABLE}')"]`);
   }
 
   async function removeAllRows(view: WebView): Promise<void> {
     for (let rows = (await getRows(view)).length; rows > 0; rows--) {
-      await (await view.findWebElement(By.css(`#${TABLE} .setting-table-remove-button`))).click();
+      await clickButton(view, `#${TABLE} .setting-table-remove-button`);
     }
     await waitForRows(view, []);
   }
@@ -71,9 +76,7 @@ describe("TerosHDL Global Settings", () => {
   async function applyAndWait(view: WebView, expected: string[][]): Promise<void> {
     await addRow(view);
     await waitForRows(view, [...expected, ["", ""]]);
-    // Clicked from the page because the notifications of VSCode can be over the button
-    await view.getDriver().executeScript("arguments[0].click()",
-      await view.findWebElement(By.css('button[onclick="send_config(event)"]')));
+    await clickButton(view, 'button[onclick="send_config(event)"]');
     await waitForRows(view, expected);
   }
 
