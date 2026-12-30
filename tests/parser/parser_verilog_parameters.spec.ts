@@ -136,4 +136,29 @@ endmodule`;
             .toEqual([['address_t', 'logic [$clog2(DEPTH)-1:0]', '$clog2(DEPTH) bits']]);
         expect(element.get_signal_array().map((inst: any) => inst.type)).toEqual(['reg [$clog2(DEPTH)-1:0]']);
     });
+
+    it('Structures in the value', async () => {
+        const code = `
+module test
+ #( parameter          CLK = 100
+  , parameter param_t  PARAM1 = '{x: 8'h00, y: 8'h00, default: '0} //! 1st param structure
+  , parameter param_t  PARAM2 = param_t'{
+        x: 8'h00, // }
+        y: '{0, 1}
+    }
+ )
+ (
+    input a, //! Port a
+    output b
+ );
+    localparam int LIST [2] = '{1, 2};
+endmodule`;
+        expect(await get_parameters(code)).toEqual([
+            ['CLK', '', '100', ''],
+            ['PARAM1', 'param_t', "'{x: 8'h00, y: 8'h00, default: '0}", '1st param structure'],
+            ['PARAM2', 'param_t', "param_t'{\n        x: 8'h00, // }\n        y: '{0, 1}\n    }", ''],
+        ]);
+        expect(await get_port_names(code)).toEqual(['a', 'b']);
+        expect(await get_constants(code)).toEqual([['LIST', '', "'{1, 2}"]]);
+    });
 });
