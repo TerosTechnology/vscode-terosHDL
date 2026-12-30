@@ -61,4 +61,66 @@ describe('s3sv', () => {
         expect(result.code_formatted).toBe(expected_result_fix);
     });
 
+    // The formatter can only change the spaces: strings, words and operators must be the same
+    function get_tokens(code: string): string[] {
+        const code_without_comments = code.replace(/\/\/.*$/gm, ' ');
+        return code_without_comments.match(/"[^"]*"|\w+|&&|\|\||\+\+|--|[^\s\w]/g) ?? [];
+    }
+
+    const BODY = '\n  import p3::*;\n  logic a;\n  assign a = clk;\nendmodule\n';
+    const code_list: [string, string][] = [
+        ['import and ports', `module m import p1::*; (input logic clk);${BODY}`],
+        ['import and parameters', `module m import p1::*; #(parameter W = 8) (input logic clk);${BODY}`],
+        ['import and parameters in several lines',
+            `module m\n  import p1::*;\n#(\n  parameter W = 8,\n  parameter D = 2\n)\n(\n  input logic clk\n);${BODY}`],
+        ['several imports', `module m\n  import p1::*;\n  import p2::t;\n#(parameter W = 8) (input logic clk);${BODY}`],
+        ['import with a comment', `module m\n  import p1::*; // types\n#(parameter W = 8) (input logic clk);${BODY}`],
+        ['comment after the module name', `module m // import nothing\n(input logic clk);${BODY}`],
+        ['ports without direction', 'module m(a, b);\n  input a;\n  output b;\n  assign b = a;\nendmodule\n'],
+        ['modport in one line', 'interface i;\n  logic a;\n  //! ports\n\n  modport m (input a);\nendinterface\n'],
+        ['type in a parameter', 'module m ();\n  sub #(.T(logic signed)) u (.a(b));\nendmodule\n'],
+        ['string in a parameter', 'module m ();\n  sub #(.F("my  file.txt")) u (.a(b));\nendmodule\n'],
+        ['operators in a port', 'module m ();\n  sub u (.a(b & &c), .d(e - -f), .g({h, i}));\nendmodule\n'],
+        ['line comment in a port', 'module m ();\n  sub u (.a(b) // input\n  );\nendmodule\n'],
+        ['line comment in a parameter', 'module m ();\n  sub #(.W(8) // width\n  ) u (.a(b));\nendmodule\n'],
+    ];
+
+    it.each(code_list)('does not break the code: %s', async (_name, code) => {
+        for (const one_bind_per_line of [true, false]) {
+            const config: cfg.e_formatter_s3sv = {
+                indentation_size: 2,
+                use_tabs: false,
+                one_bind_per_line: one_bind_per_line,
+                one_declaration_per_line: false
+            };
+            const result = await new S3sv().format_from_code(code, config, "");
+
+            expect(result.successful).toBe(true);
+            expect(get_tokens(result.code_formatted)).toEqual(get_tokens(code));
+        }
+    });
+
+    it('formats a header with import and parameters', async () => {
+        const config: cfg.e_formatter_s3sv = {
+            indentation_size: 2,
+            use_tabs: false,
+            one_bind_per_line: false,
+            one_declaration_per_line: false
+        };
+        const code = 'module m import p1::*; #(parameter W = 8) (input logic clk, output logic [W-1:0] q);\n'
+            + 'assign q = clk;\nendmodule\n';
+        const result = await new S3sv().format_from_code(code, config, "");
+
+        expect(normalize_breakline_windows(result.code_formatted)).toBe([
+            'module m',
+            '  import p1::*;',
+            '#(parameter W = 8) (',
+            '  input  logic         clk,',
+            '  output logic [W-1:0] q',
+            ');',
+            '  assign q = clk;',
+            'endmodule',
+            ''
+        ].join('\n'));
+    });
 });
