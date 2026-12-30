@@ -25,7 +25,7 @@ import * as elements_hdl from "./elements";
 import { LANGUAGE } from "../../common/general";
 import * as common_hdl from "../common";
 import * as Parser from "web-tree-sitter";
-import { getVhdlWasm } from '../utils';
+import { get_comment_text, getVhdlWasm } from '../utils';
 
 export class Vhdl_parser extends Ts_base_parser implements Parser_base {
     comment_symbol = "";
@@ -351,7 +351,7 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                 comments = '';
             }
             else if (cursor.nodeType === 'comment') {
-                let txt_comment = cursor.nodeText.slice(2);
+                let txt_comment = get_comment_text(cursor.nodeText);
                 if (txt_comment.charAt(txt_comment.length - 1) === '\n'
                     || txt_comment.charAt(txt_comment.length - 1) === '\r') {
                     txt_comment = txt_comment.slice(0, -1);
