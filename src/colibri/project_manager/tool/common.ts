@@ -128,6 +128,7 @@ export type t_taskRep = {
 
     "status"?: e_taskState | undefined,
     "success"?: boolean | undefined,
+    /** Seconds */
     "elapsed_time"?: number | undefined,
     "percent"?: number | undefined,
 }

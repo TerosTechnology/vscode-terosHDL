@@ -985,7 +985,7 @@ export class Project_manager extends ConfigManager {
                 return runTaskGHDL(taskType, this.get_project_definition(), (result: p_result) => {
                     const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
                     const endTime = Date.now();
-                    const elapsedTime = endTime - startTime; // ms
+                    const elapsedTime = Math.round((endTime - startTime) / 1000); // s
                     this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
                     this.emitUpdateStatus();
                     callback(result);
@@ -997,7 +997,7 @@ export class Project_manager extends ConfigManager {
                 return runTaskYosys(taskType, this.get_project_definition(), logger, (result: p_result) => {
                     const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
                     const endTime = Date.now();
-                    const elapsedTime = endTime - startTime; // ms
+                    const elapsedTime = Math.round((endTime - startTime) / 1000); // s
                     this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
                     this.emitUpdateStatus();
                     callback(result);
@@ -1009,7 +1009,7 @@ export class Project_manager extends ConfigManager {
                 return runTasknvc(taskType, this.get_project_definition(), (result: p_result) => {
                     const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
                     const endTime = Date.now();
-                    const elapsedTime = endTime - startTime;
+                    const elapsedTime = Math.round((endTime - startTime) / 1000); // s
                     this.taskStateManager.updateTask(taskType, taskStatus, undefined, result.successful, elapsedTime);
                     this.emitUpdateStatus();
                     callback(result);
@@ -1021,7 +1021,7 @@ export class Project_manager extends ConfigManager {
                 return runTaskNextpnr(taskType, this.get_project_definition(), logger, (result: p_result) => {
                     const taskStatus = result.successful ? e_taskState.FINISHED : e_taskState.FAILED;
                     const endTime = Date.now();
-                    const elapsedTime = endTime - startTime;
+                    const elapsedTime = Math.round((endTime - startTime) / 1000); // s
                     this.taskStateManager.updateTask(taskType, taskStatus, undefined,
                         result.successful, elapsedTime);
                     this.emitUpdateStatus();
