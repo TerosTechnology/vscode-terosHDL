@@ -251,4 +251,38 @@ describe('ProjectManager Configuration', () => {
         }
     });
 
+
+    describe('table options', () => {
+        const unisim = { name: "UNISIM", path: "/opt/unisim.vhd" };
+
+        function config_with(libraries: { name: string, path: string }[]) {
+            const config = get_default_config();
+            config.linter.vhdlls.libraries = libraries;
+            return config;
+        }
+
+        it('should not mark a table that is equal to the global one', async () => {
+            GlobalConfigManager.getInstance().set_config(config_with([{ ...unisim }]));
+            await projectManager.set_config(config_with([{ ...unisim }]));
+
+            expect(projectManager.get_diff_config().linter.vhdlls.libraries).toBeUndefined();
+            expect(projectManager.get_config().linter.vhdlls.libraries).toEqual([unisim]);
+        });
+
+        it('should use the table of the project instead of the global one', async () => {
+            const other = { name: "other", path: "/other.vhd" };
+            GlobalConfigManager.getInstance().set_config(config_with([unisim]));
+            await projectManager.set_config(config_with([other]));
+
+            expect(projectManager.get_diff_config().linter.vhdlls.libraries).toEqual([other]);
+            expect(projectManager.get_config().linter.vhdlls.libraries).toEqual([other]);
+        });
+
+        it('should let a project remove the global libraries', async () => {
+            GlobalConfigManager.getInstance().set_config(config_with([unisim]));
+            await projectManager.set_config(config_with([]));
+
+            expect(projectManager.get_config().linter.vhdlls.libraries).toEqual([]);
+        });
+    });
 });
