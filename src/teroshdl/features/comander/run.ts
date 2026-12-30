@@ -102,7 +102,7 @@ export class Comander {
             let gtkwave_path = "";
             let base_path = config.tools.general.gtkwave_installation_path;
             if (base_path !== "") {
-                gtkwave_path = path_lib.join(base_path, gtkwave_binary);
+                gtkwave_path = file_utils.normalize_path(path_lib.join(base_path, gtkwave_binary));
             }
             else {
                 gtkwave_path = gtkwave_binary;
