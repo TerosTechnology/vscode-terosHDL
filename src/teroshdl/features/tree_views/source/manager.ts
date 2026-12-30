@@ -29,7 +29,64 @@ import { SourcetDecorator } from './element';
 import { SourceDragAndDropController } from './dragAndDropController';
 import { e_project_type, e_source_type } from 'colibri/project_manager/common';
 import { getQsysPath } from 'colibri/project_manager/tool/quartus/utils';
+import { Project_manager } from 'colibri/project_manager/project_manager';
 import { spawn } from 'child_process';
+
+enum e_element {
+    SOURCE,
+    LIBRARY
+}
+
+const ELEMENT_LIST: (vscode.QuickPickItem & { type: e_element })[] = [
+    {
+        type: e_element.SOURCE,
+        label: 'Source',
+        description: 'Recommended',
+        detail: 'Add your design and testbench files to the project.'
+    },
+    {
+        type: e_element.LIBRARY,
+        label: 'Library',
+        detail: 'Create an empty library. You only need it if your code uses more than one.'
+    }
+];
+
+enum e_source_origin {
+    SELECT_FILES,
+    HDL_IN_DIRECTORY,
+    ALL_IN_DIRECTORY,
+    CSV,
+    VUNIT
+}
+
+const SOURCE_ORIGIN_LIST: (vscode.QuickPickItem & { type: e_source_origin })[] = [
+    {
+        type: e_source_origin.SELECT_FILES,
+        label: 'Select files...',
+        description: 'Recommended',
+        detail: 'Choose one or more files from your computer.'
+    },
+    {
+        type: e_source_origin.HDL_IN_DIRECTORY,
+        label: 'Add all HDL files from a directory and subdirectories',
+        detail: 'Search for VHDL, Verilog and SystemVerilog files.'
+    },
+    {
+        type: e_source_origin.ALL_IN_DIRECTORY,
+        label: 'Add all files from a directory',
+        detail: 'Add every file, including the subdirectories and the files that are not HDL.'
+    },
+    {
+        type: e_source_origin.CSV,
+        label: 'Load from list of files',
+        detail: 'Read a CSV file with one source per line and, if needed, its library.'
+    },
+    {
+        type: e_source_origin.VUNIT,
+        label: 'Load from VUnit run.py',
+        detail: 'Take the source files from a VUnit script.'
+    }
+];
 
 export class Source_manager extends BaseView {
     private tree: element.ProjectProvider;
@@ -123,64 +180,90 @@ export class Source_manager extends BaseView {
     }
 
     async add() {
+        const prj = this.getSelectedProject();
+        if (prj === undefined) {
+            return;
+        }
         try {
-            const prj = this.project_manager.get_selected_project();
-            const element_types = ['Source', 'Library'];
-            const picker_value = await utils.get_picker_value(element_types, 'Add source/library:');
+            const element_type = await vscode.window.showQuickPick(ELEMENT_LIST, {
+                placeHolder: 'What do you want to add?'
+            });
 
-            // Add source
-            if (picker_value === element_types[0]) {
-                // const element_types = ["Browser", "Load from CSV", "Load from VUnit run.py", "Load from Vivado .xpr"];
-                const element_types = [
-                    'Browser',
-                    'Load from list of files',
-                    'Load from VUnit run.py',
-                    'Add all HDL files from a directory and subdirectories',
-                    'Add all files from a directory'
-                ];
-                const picker_value = await utils.get_picker_value(element_types, 'Add from:');
-                // Add from browser
-                if (picker_value === element_types[0]) {
-                    await utils.add_sources_from_open_dialog(prj, '');
-                }
-                // Add from CSV
-                else if (picker_value === element_types[1]) {
-                    const csv_path = await utils.get_from_open_dialog(
-                        'Add from CSV',
-                        false,
-                        true,
-                        false,
-                        'Select CSV file',
-                        { 'CSV file (*.csv, *.CSV)': ['csv', 'CSV'] }
-                    );
-                    if (csv_path.length !== 0) {
-                        prj.add_file_from_csv(csv_path[0], true);
-                    }
-                }
-                // Add from VUnit
-                else if (picker_value === element_types[2]) {
-                    vscode.window.showInformationMessage(
-                        'If you use Watcher Feature you can add sources from VUnit run.py and VUnit will be updated automatically: https://terostechnology.github.io/terosHDLdoc/docs/project_configuration/watcher'
-                    );
-                    await utils.add_sources_from_vunit(prj, true);
-                }
-                // Add from directory and subirectories
-                else if (picker_value === element_types[3]) {
-                    await utils.add_sources_from_directory_and_subdirectories(prj, true);
-                }
-                // Add from directory and subirectories
-                else if (picker_value === element_types[4]) {
-                    await utils.add_sources_from_directory_and_subdirectories(prj, false);
-                }
-            }
-            // Add library
-            else {
+            if (element_type?.type === e_element.SOURCE) {
+                await this.addSources(prj);
+            } else if (element_type?.type === e_element.LIBRARY) {
                 const logical_name = await utils.get_from_input_box('Add new library', 'Library name');
                 if (logical_name !== undefined) {
                     prj.add_logical(logical_name);
                 }
             }
-        } catch (error) {}
+        } catch (error) {
+            vscode.window.showErrorMessage(`Could not add to the project: ${String(error)}`);
+        }
+    }
+
+    /**
+     * Get the selected project. If there isn't one, tell the user what to do.
+    **/
+    private getSelectedProject(): Project_manager | undefined {
+        try {
+            return this.project_manager.get_selected_project();
+        } catch (error) {
+            if (this.project_manager.get_projects().length > 0) {
+                vscode.window.showWarningMessage('Select a project in the Projects view before adding files.');
+            } else {
+                this.suggestAddProject();
+            }
+            return undefined;
+        }
+    }
+
+    private async suggestAddProject() {
+        const ADD_PROJECT = 'Add project';
+        const answer = await vscode.window.showWarningMessage(
+            'You need a project before adding files.', ADD_PROJECT
+        );
+        if (answer === ADD_PROJECT) {
+            await vscode.commands.executeCommand('teroshdl.view.project.add');
+        }
+    }
+
+    private async addSources(prj: Project_manager) {
+        const origin = await vscode.window.showQuickPick(SOURCE_ORIGIN_LIST, {
+            placeHolder: 'How do you want to add the source files?'
+        });
+        if (origin === undefined) {
+            return;
+        }
+
+        if (origin.type === e_source_origin.SELECT_FILES) {
+            await utils.add_sources_from_open_dialog(prj, '');
+        }
+        else if (origin.type === e_source_origin.CSV) {
+            const csv_path = await utils.get_from_open_dialog(
+                'Add from CSV',
+                false,
+                true,
+                false,
+                'Select CSV file',
+                { 'CSV file (*.csv, *.CSV)': ['csv', 'CSV'] }
+            );
+            if (csv_path.length !== 0) {
+                prj.add_file_from_csv(csv_path[0], true);
+            }
+        }
+        else if (origin.type === e_source_origin.VUNIT) {
+            vscode.window.showInformationMessage(
+                'If you use Watcher Feature you can add sources from VUnit run.py and VUnit will be updated automatically: https://terostechnology.github.io/terosHDLdoc/docs/project_configuration/watcher'
+            );
+            await utils.add_sources_from_vunit(prj, true);
+        }
+        else if (origin.type === e_source_origin.HDL_IN_DIRECTORY) {
+            await utils.add_sources_from_directory_and_subdirectories(prj, true);
+        }
+        else if (origin.type === e_source_origin.ALL_IN_DIRECTORY) {
+            await utils.add_sources_from_directory_and_subdirectories(prj, false);
+        }
     }
 
     async add_source_to_library(item: element.Source_tree_element) {
