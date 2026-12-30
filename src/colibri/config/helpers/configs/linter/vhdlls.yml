@@ -8,7 +8,7 @@ standard:
   value: "v2008"
 
 ignoreVunit:
-  description: "It will ignore the VUnit library in vunit_lib."
+  description: "It will ignore the VUnit library in vunit_lib. The library works, but its files are not linted."
   type: boolean
   value: false
 
@@ -16,3 +16,11 @@ vunitPath:
   description: "Path to the VUnit files. Example: '/home/myuser/.venvs/default/lib/python3.12/site-packages/vunit/vhdl/**/*.vhd'"
   type: string
   value: ""
+
+libraries:
+  description: "External libraries, for example the ones of the FPGA vendor. They work in the editor (go to definition, completion...) but their files are not linted. The path can be a file or a pattern. Example: name 'UNISIM' and path '/opt/Xilinx/Vivado/2024.2/data/vhdl/src/unisims/unisim_retarget_VCOMP.vhd'"
+  type: table
+  columns:
+    - name
+    - path
+  value: []
