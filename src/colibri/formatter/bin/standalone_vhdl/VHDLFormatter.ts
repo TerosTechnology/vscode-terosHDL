@@ -5,6 +5,9 @@ const ILQuote = "⨵";
 const ILSingleQuote = "⦼";
 const ILBackslash = "⨸";
 const ILSemicolon = "⨴";
+// PSL operators, the formatter must not split them. Each one has its own character.
+const PslOperators = ["|=>", "|->", "<->", "[->", "[*", "[+", "[=", "->", "||", "&&"];
+const ILPslOperators = PslOperators.map((_operator, i) => String.fromCharCode(0xE000 + i));
 
 enum FormatMode {
     Default,
@@ -265,6 +268,7 @@ export function beautify(input: string, settings: BeautifierSettings) {
     const backslashes = escapeText(arr, "\\\\[^\\\\]+\\\\", ILBackslash);
     const quotes = escapeText(arr, '"([^"]+)"', ILQuote);
     const singleQuotes = escapeText(arr, "'[^']'", ILSingleQuote);
+    EscapePsl(arr);
     RemoveLeadingWhitespaces(arr);
 
     input = arr.join("\r\n");
@@ -296,6 +300,8 @@ export function beautify(input: string, settings: BeautifierSettings) {
         arr = input.split("\r\n");
         input = arr.join("\r\n");
     }
+
+    input = SplitCaseWhen(input);
 
     input = input.replace(/([a-zA-Z0-9); ])\);(@@comments[0-9]+)?@@end/g, '$1\r\n);$2@@end');
     input = input.replace(/[ ]?([&=:\-<>+|*])[ ]?/g, ' $1 ');
@@ -333,6 +339,7 @@ export function beautify(input: string, settings: BeautifierSettings) {
     input = SetKeywordCase(input, settings.KeywordCase, KeyWords);
     input = SetKeywordCase(input, settings.TypeNameCase, TypeNames);
 
+    input = RestorePsl(input);
     input = replaceEscapedWords(input, quotes, ILQuote);
     input = replaceEscapedWords(input, singleQuotes, ILSingleQuote);
     input = replaceEscapedComments(input, comments, ILCommentPrefix);
@@ -354,16 +361,69 @@ function replaceEscapedWords(input: string, arr: Array<string>, prefix: string):
     for (let i = 0; i < arr.length; i++) {
         const text = arr[i];
         const regex = new RegExp("(" + prefix + "){" + text.length + "}");
-        input = input.replace(regex, text);
+        // With a function, "$" is not a special character in the text
+        input = input.replace(regex, () => text);
     }
     return input;
 }
 
 function replaceEscapedComments(input: string, arr: Array<string>, prefix: string): string {
     for (let i = 0; i < arr.length; i++) {
-        input = input.replace(prefix + i, arr[i]);
+        input = input.replace(prefix + i, () => arr[i]);
     }
     return input;
+}
+
+/**
+ * Hide the PSL operators and the semicolons inside {}. Only PSL uses {} in VHDL.
+ * The length of the line doesn't change, so the alignment is correct.
+ */
+function EscapePsl(arr: Array<string>) {
+    for (let i = 0; i < arr.length; i++) {
+        PslOperators.forEach((operator, j) => {
+            arr[i] = arr[i].split(operator).join(ILPslOperators[j].repeat(operator.length));
+        });
+        let depth = 0;
+        arr[i] = arr[i].replace(/[{};]/g, character => {
+            if (character === ";") {
+                return depth > 0 ? ILSemicolon : character;
+            }
+            depth = character === "{" ? depth + 1 : Math.max(0, depth - 1);
+            return character;
+        });
+    }
+}
+
+function RestorePsl(input: string): string {
+    PslOperators.forEach((operator, i) => {
+        input = input.split(ILPslOperators[i].repeat(operator.length)).join(operator);
+    });
+    return input;
+}
+
+/**
+ * Write the code after "when ... =>" in a new line if it isn't a single statement. For example, an "if" in the same
+ * line breaks the indentation of the next lines.
+ */
+function SplitCaseWhen(input: string): string {
+    const lines = input.split("\r\n");
+    const result: Array<string> = [];
+    lines.forEach((line, i) => {
+        const match = line.match(/^(\s*WHEN\b[^;]*?=>)[ \t]*([^\s@].*)$/);
+        if (match === null) {
+            result.push(line);
+            return;
+        }
+        const next = lines.slice(i + 1).find(item => !/^\s*(@@comments[0-9]+\s*)?$/.test(item)) ?? "END CASE";
+        const isBlock = /^(\w+\s*:\s*)?(IF|CASE|FOR|WHILE|LOOP)\b/.test(match[2]);
+        const isSingle = /;\s*(@@comments[0-9]+\s*)?$/.test(line) && /^\s*(WHEN|END)\b/.test(next);
+        if (isBlock || !isSingle) {
+            result.push(match[1], match[2]);
+        } else {
+            result.push(line);
+        }
+    });
+    return result.join("\r\n");
 }
 
 function RemoveLeadingWhitespaces(arr: Array<string>) {
@@ -818,7 +878,7 @@ function escapeText(arr: Array<string>, regex: string, escapedChar: string): Arr
         if (matches != null) {
             for (let j = 0; j < matches.length; j++) {
                 const match = matches[j];
-                arr[i] = arr[i].replace(match, escapedChar.repeat(match.length));
+                arr[i] = arr[i].replace(match, () => escapedChar.repeat(match.length));
                 quotes.push(match);
             }
         }

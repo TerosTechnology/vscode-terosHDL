@@ -28,6 +28,32 @@ import * as common from "./common";
 import * as cfg from "../config/config_declaration";
 import * as logger from "../logger/logger";
 
+/** Comments and strings, they are not modified. */
+const IGNORED_CODE = '//[^\\n]*|/\\*[^]*?\\*/|"(?:\\\\[^]|[^"\\\\\\n])*"';
+
+/**
+ * iStyle doesn't know some words of SystemVerilog and it breaks the code: "pkg::*" is split in 3 lines and "unique case"
+ * is not a case. Hide them while iStyle formats the code: "::" is part of the name and "unique" is a comment.
+ */
+export function hide_systemverilog(code: string): string {
+    if (code.includes('$$') || code.includes('/*$')) {
+        return code;
+    }
+    const regex = new RegExp(`${IGNORED_CODE}|(::\\*?)|\\b(unique0?|priority)\\s+(case[xz]?|if)\\b`, 'g');
+    return code.replace(regex, (match, scope, qualifier, keyword) => {
+        if (scope !== undefined) {
+            return '$'.repeat(scope.length);
+        }
+        return qualifier !== undefined ? `${keyword} /*$${qualifier}*/` : match;
+    });
+}
+
+/** Restore the words of hide_systemverilog. */
+export function restore_systemverilog(code: string): string {
+    return code.replace(/\b(case[xz]?|if)\s*\/\*\$(\w+)\*\//g, '$2 $1')
+        .replace(/\$\$\$/g, '::*').replace(/\$\$/g, '::');
+}
+
 export class Istyle extends Base_formatter {
     private binary_linux = 'istyle-linux';
     private binary_windows = 'istyle-win32.exe';
@@ -40,10 +66,14 @@ export class Istyle extends Base_formatter {
     }
 
     public async format_from_code(code: string, opt: cfg.e_formatter_istyle, python_path: string): Promise<common.f_result> {
-        const temp_file = await utils.create_temp_file(code);
-        const formatted_code = await this.format(temp_file, opt, python_path);
+        const hidden_code = hide_systemverilog(code);
+        const temp_file = await utils.create_temp_file(hidden_code);
+        const result = await this.format(temp_file, opt, python_path);
         file_utils.remove_file(temp_file);
-        return formatted_code;
+        if (hidden_code !== code) {
+            result.code_formatted = restore_systemverilog(result.code_formatted);
+        }
+        return result;
     }
 
     private get_binary(): string {

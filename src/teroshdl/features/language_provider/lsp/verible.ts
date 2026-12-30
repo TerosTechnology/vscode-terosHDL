@@ -21,6 +21,7 @@ import {
     RevealOutputChannelOn,
     State
 } from 'vscode-languageclient/node';
+import { disableServerFormatter } from './formatter_feature';
 import { findServer } from './server_check';
 
 const isWindows = process.platform === 'win32';
@@ -90,6 +91,7 @@ export class Verilbe_lsp {
 
         // Create the language client
         this.client = new LanguageClient('verible-verilog-ls', 'Verible', serverOptions, clientOptions);
+        this.client.registerFeature(disableServerFormatter);
 
         // Start the client. This will also launch the server
         this.languageServerDisposable = await this.client.start();
