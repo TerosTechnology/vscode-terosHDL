@@ -80,6 +80,11 @@
   where: ["view/title"]
   when: "view == teroshdl-view-source"
 
+- name: view.source.add_from_explorer
+  title: "Add to TerosHDL project"
+  where: ["explorer/context"]
+  when: "resourceScheme == file && !explorerResourceIsFolder && (resourceLangId == vhdl || resourceLangId == verilog || resourceLangId == systemverilog || resourceLangId == TL-Verilog || resourceLangId == tcl || resourceLangId == xdc || resourceLangId == ldc || resourceLangId == ucf)"
+
 - name: view.source.add_source_to_library
   title: "Add to library"
   icon: add

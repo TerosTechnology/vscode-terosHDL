@@ -27,6 +27,7 @@ import { BaseView } from '../baseView';
 import { e_viewType } from '../common';
 import { SourcetDecorator } from './element';
 import { SourceDragAndDropController } from './dragAndDropController';
+import { addExternalFiles } from './externalFiles';
 import { pickToplevel, suggestToplevel } from './toplevel';
 import { e_project_type, e_source_type } from 'colibri/project_manager/common';
 import { getQsysPath } from 'colibri/project_manager/tool/quartus/utils';
@@ -127,6 +128,9 @@ export class Source_manager extends BaseView {
         vscode.commands.registerCommand('teroshdl.view.source.save_project', () => this.save_project());
         vscode.commands.registerCommand('teroshdl.view.source.select_toplevel', (item) => this.select_top(item));
         vscode.commands.registerCommand('teroshdl.view.source.add', async () => await this.add());
+        vscode.commands.registerCommand('teroshdl.view.source.add_from_explorer',
+            async (uri?: vscode.Uri, selectedUris?: vscode.Uri[]) => await this.addFromExplorer(uri, selectedUris)
+        );
         vscode.commands.registerCommand('teroshdl.view.source.add_source_to_library', (item) =>
             this.add_source_to_library(item)
         );
@@ -198,6 +202,32 @@ export class Source_manager extends BaseView {
                 if (logical_name !== undefined) {
                     prj.add_logical(logical_name);
                 }
+            }
+        } catch (error) {
+            vscode.window.showErrorMessage(`Could not add to the project: ${String(error)}`);
+        }
+    }
+
+    /**
+     * Add the files selected in the explorer of VSCode. Without a selection it uses the file of the active editor.
+    **/
+    async addFromExplorer(uri?: vscode.Uri, selectedUris?: vscode.Uri[]) {
+        const prj = this.getSelectedProject();
+        if (prj === undefined) {
+            return;
+        }
+        const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+        const uris = (selectedUris?.length ? selectedUris : [target])
+            .filter((inst): inst is vscode.Uri => inst?.scheme === 'file');
+        if (uris.length === 0) {
+            vscode.window.showWarningMessage('Select a file in the explorer first.');
+            return;
+        }
+        try {
+            const count = await addExternalFiles(prj, uris, '');
+            if (count > 0) {
+                vscode.window.showInformationMessage(
+                    `Added ${count === 1 ? '1 file' : `${count} files`} to the project ${prj.get_name()}.`);
             }
         } catch (error) {
             vscode.window.showErrorMessage(`Could not add to the project: ${String(error)}`);

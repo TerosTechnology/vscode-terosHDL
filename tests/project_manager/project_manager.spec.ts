@@ -24,7 +24,7 @@ import * as os from "os";
 import { e_file_origin, e_source_type, e_watcher_type, t_file } from '../../src/colibri/project_manager/common';
 import { Project_manager, DEFAULT_LIBRARY } from '../../src/colibri/project_manager/project_manager';
 import { LANGUAGE, VERILOG_LANG_VERSION, VHDL_LANG_VERSION } from "../../src/colibri/common/general";
-import { get_default_config } from '../../src/colibri/config/config_declaration';
+import { e_formatter_standalone_name_case, get_default_config } from '../../src/colibri/config/config_declaration';
 import { GlobalConfigManager } from "../../src/colibri/config/config_manager";
 import { ProjectEmitter, e_event } from "../../src/colibri/project_manager/projectEmitter";
 import { e_tools_general_select_tool } from '../../src/colibri/config/config_declaration';
@@ -1413,6 +1413,7 @@ describe('project_manager', () => {
     });
 
     describe('save_toml', () => {
+        const HEADER = 'standard="2008"preferred_case="lower"';
         const unisim = { name: "UNISIM", path: "/opt/unisims/*.vhd" };
         let folder: string;
 
@@ -1439,13 +1440,25 @@ describe('project_manager', () => {
 
         it("should save only the project libraries by default", async () => {
             await add_vhdl_file("top.vhd", "");
-            expect(save()).toBe(`standard="2008"[libraries]${DEFAULT_LIBRARY}.files=['top.vhd',]`);
+            expect(save()).toBe(`${HEADER}[libraries]${DEFAULT_LIBRARY}.files=['top.vhd',]`);
+        });
+
+        it.each([
+            [e_formatter_standalone_name_case.lowercase, "lower"],
+            [e_formatter_standalone_name_case.uppercase, "upper"],
+        ])("should save the case of the autocompletion: %s", (name_case, expected) => {
+            const output_path = paht_lib.join(folder, "vhdl_ls.toml");
+            project_manager.save_toml(output_path, "2008", false, "", [], name_case);
+            const lines = fs.readFileSync(output_path, "utf-8").split("\n");
+            // It has to be before the first table
+            expect(lines.indexOf(`preferred_case = "${expected}"`)).toBe(1);
+            expect(lines.indexOf("[libraries]")).toBeGreaterThan(1);
         });
 
         it("should add the external libraries as third party", async () => {
             await add_vhdl_file("top.vhd", "lib");
             const toml = save(false, "", [unisim, { name: "other", path: "/other/a.vhd" }]);
-            expect(toml).toBe(`standard="2008"[libraries]lib.files=['top.vhd',]`
+            expect(toml).toBe(`${HEADER}[libraries]lib.files=['top.vhd',]`
                 + `UNISIM.files=['/opt/unisims/*.vhd',]UNISIM.is_third_party=true`
                 + `other.files=['/other/a.vhd',]other.is_third_party=true`);
         });
@@ -1471,7 +1484,7 @@ describe('project_manager', () => {
             const toml = save(false, "", [
                 { name: "", path: "/a.vhd" }, { name: "lib", path: "  " }, { name: " UNISIM ", path: " /b.vhd " }
             ]);
-            expect(toml).toBe(`standard="2008"[libraries]UNISIM.files=['/b.vhd',]UNISIM.is_third_party=true`);
+            expect(toml).toBe(`${HEADER}[libraries]UNISIM.files=['/b.vhd',]UNISIM.is_third_party=true`);
         });
 
         it.each([true, false])("should define vunit_lib only once (ignoreVunit: %s)", async (ignoreVunit) => {
@@ -1491,7 +1504,7 @@ describe('project_manager', () => {
             await add_vhdl_file("standard.vhd", name);
             await add_vhdl_file("top.vhd", "lib");
             expect(save(false, "", [{ name: name, path: "/standard.vhd" }]))
-                .toBe(`standard="2008"[libraries]lib.files=['top.vhd',]`);
+                .toBe(`${HEADER}[libraries]lib.files=['top.vhd',]`);
         });
 
         it("should quote the names and paths with special characters", async () => {

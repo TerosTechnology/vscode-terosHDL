@@ -87,7 +87,7 @@ output_types.forEach(output_type_inst => {
             const section_name = "custom_section_begin";
             const input_path = paht_lib.join(__dirname, 'section_creator', 'helpers', 'input_path.vhd');
             const section = creator.get_custom_section('custom_section_begin', hdl_element, input_path,
-                output_type_inst);
+                C_OUTPUT_BASE_PATH, output_type_inst);
             save_output(section, section_name, output_type_inst);
             check(section_name, output_type_inst, false);
         });
@@ -95,7 +95,8 @@ output_types.forEach(output_type_inst => {
         it(`Custom end section`, function () {
             const section_name = "custom_section_end";
             const input_path = paht_lib.join(__dirname, 'section_creator', 'helpers', 'input_path.vhd');
-            const section = creator.get_custom_section('custom_section_end', hdl_element, input_path, output_type_inst);
+            const section = creator.get_custom_section('custom_section_end', hdl_element, input_path,
+                C_OUTPUT_BASE_PATH, output_type_inst);
             save_output(section, section_name, output_type_inst);
             check(section_name, output_type_inst, false);
         });

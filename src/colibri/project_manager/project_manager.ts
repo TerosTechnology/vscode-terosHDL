@@ -45,7 +45,9 @@ import { t_project_definition } from "./project_definition";
 import * as file_utils from "../utils/file_utils";
 import * as hdl_utils from "../utils/hdl_utils";
 import { ConfigManager, GlobalConfigManager } from "../config/config_manager";
-import { e_config, e_tools_general_select_tool, get_config_from_json, get_default_config } from "../config/config_declaration";
+import {
+    e_config, e_formatter_standalone_name_case, e_tools_general_select_tool, get_config_from_json, get_default_config
+} from "../config/config_declaration";
 import * as utils from "./utils/utils";
 import * as python from "../process/python";
 import { l_error } from "../linter/common";
@@ -944,9 +946,10 @@ export class Project_manager extends ConfigManager {
     /**
      * Writes the vhdl_ls configuration.
      * @param external_libraries Libraries that are not in the project. Their files are not linted.
+     * @param name_case Case of the names in the autocompletion.
      */
     public save_toml(output_path: string, hdlVersion: string, ignoreVunit: boolean, vunitPath: string,
-        external_libraries: t_external_library[] = []) {
+        external_libraries: t_external_library[] = [], name_case = e_formatter_standalone_name_case.lowercase) {
 
         const libraries = this.get_toml_libraries();
 
@@ -967,7 +970,9 @@ export class Project_manager extends ConfigManager {
             add_to_toml_library(libraries, toml_library_name(name), path).is_third_party = true;
         }
 
-        const toml_text = `standard = "${hdlVersion}"\n` + get_toml_from_libraries(libraries);
+        const preferred_case = name_case === e_formatter_standalone_name_case.uppercase ? "upper" : "lower";
+        const toml_text = `standard = "${hdlVersion}"\npreferred_case = "${preferred_case}"\n`
+            + get_toml_from_libraries(libraries);
         file_utils.save_file_sync(output_path, toml_text);
     }
 

@@ -550,6 +550,26 @@
                 <key>name</key>
                 <string>meta.psl.systemverilog</string>
             </dict>
+            <!--  "wait fork" and "disable fork" don't have a join. The scope is in "unbalancedBracketScopes" of package.json -->
+            <dict>
+                <key>match</key>
+                <string>\s*\b(wait|disable)\s+(fork)\b</string>
+                <key>name</key>
+                <string>meta.fork-control.systemverilog</string>
+                <key>captures</key>
+                <dict>
+                    <key>1</key>
+                    <dict>
+                        <key>name</key>
+                        <string>keyword.control.systemverilog</string>
+                    </dict>
+                    <key>2</key>
+                    <dict>
+                        <key>name</key>
+                        <string>keyword.control.systemverilog</string>
+                    </dict>
+                </dict>
+            </dict>
             <!--  System Verilog Keyword -->
             <dict>
                 <key>match</key>

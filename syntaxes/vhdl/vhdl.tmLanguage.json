@@ -672,15 +672,9 @@
       "patterns": [
         {
           "name": "meta.block.loop_statement.vhdl",
-          "begin": "(?i)\\b(while|loop)\\b",
+          "begin": "(?i)\\b(loop)\\b",
           "beginCaptures": {
             "1": {
-              "name": "entity.name.tag.vhdl"
-            },
-            "2": {
-              "name": "keyword.operator.vhdl"
-            },
-            "3": {
               "name": "keyword.reserved.vhdl"
             }
           },
@@ -941,7 +935,7 @@
               "name": "keyword.reserved.vhdl"
             }
           },
-          "end": "(?i)(?=loop)",
+          "end": "(?i)(?=\\bloop\\b)",
           "endCaptures": {
             "1": {
               "name": "keyword.reserved.vhdl"

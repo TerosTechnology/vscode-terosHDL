@@ -165,24 +165,31 @@ export class Creator extends Section_creator_interface {
         const wavedrom_description = this.get_wavedrom_svg(description);
         let wavedrom_description_norm = wavedrom_description.description;
         wavedrom_description_norm = this.transform(wavedrom_description_norm, output_type);
-        for (let i = 0; i < wavedrom_description.wavedrom.length; ++i) {
+        return this.insert_wavedrom(wavedrom_description_norm, wavedrom_description.wavedrom, svg_path_dir,
+            output_type);
+    }
+
+    /** Replace the marks of get_wavedrom_svg with the waveforms */
+    private insert_wavedrom(text: string, wavedrom: string[], svg_path_dir: string,
+        output_type: common_documenter.doc_output_type): string {
+
+        for (let i = 0; i < wavedrom.length; ++i) {
             const random_id = common_utils.makeid(4);
             if (output_type === common_documenter.doc_output_type.MARKDOWN) {
                 const file_name = `wavedrom_${random_id}${i}.svg`;
                 const img = `![alt text](${file_name} "title")`;
                 const path_img = path_lib.join(svg_path_dir, file_name);
-                fs.writeFileSync(path_img, wavedrom_description.wavedrom[i]);
-                wavedrom_description_norm = wavedrom_description_norm.replace(
-                    "$cholosimeone$" + i, '\n\n' + img + '\n\n');
+                fs.writeFileSync(path_img, wavedrom[i]);
+                text = text.replace("$cholosimeone$" + i, () => '\n\n' + img + '\n\n');
             }
             else {
                 // A big waveform has its own scroll bar
-                const svg = this.limit_wavedrom_style(wavedrom_description.wavedrom[i]);
-                wavedrom_description_norm = wavedrom_description_norm.replace(
-                    "$cholosimeone$" + i, `\n\n<span style="display:block;overflow-x:auto">${svg}</span>\n\n`);
+                const svg = this.limit_wavedrom_style(wavedrom[i]);
+                text = text.replace("$cholosimeone$" + i,
+                    () => `\n\n<span style="display:block;overflow-x:auto">${svg}</span>\n\n`);
             }
         }
-        return wavedrom_description_norm;
+        return text;
     }
 
     /**
@@ -207,6 +214,9 @@ export class Creator extends Section_creator_interface {
         for (let i = 0; i < json_candidates.length; ++i) {
             try {
                 const json = json5.parse(json_candidates[i]);
+                if (!json.signal && !json.assign && !json.reg) {
+                    continue;
+                }
                 const diagram = wavedrom.renderAny(0, json, wavedrom.waveSkin);
                 const diagram_svg = onml.s(diagram);
                 svg_diagrams.push(diagram_svg);
@@ -714,7 +724,7 @@ export class Creator extends Section_creator_interface {
     // Custom section
     ////////////////////////////////////////////////////////////////////////////
     get_custom_section(position: string, hdl_element: common_hdl.Hdl_element,
-        input_path: string, output_type: common_documenter.doc_output_type) {
+        input_path: string, svg_path_dir: string, output_type: common_documenter.doc_output_type) {
 
         let directory_base = '';
         if (input_path !== '') {
@@ -747,7 +757,13 @@ export class Creator extends Section_creator_interface {
             return '';
         }
 
-        let result = fs.readFileSync(file_path, { encoding: 'utf8', flag: 'r' });
+        // The code blocks are not modified, they can have an example of a waveform
+        const code_blocks: string[] = [];
+        const text = fs.readFileSync(file_path, { encoding: 'utf8', flag: 'r' })
+            .replace(/^[ \t]*(```|~~~)[^]*?^[ \t]*\1/gm, block => `$code_block$${code_blocks.push(block) - 1}$`);
+        // Parse wavedrom and bitfield
+        const wavedrom_text = this.get_wavedrom_svg(text);
+        let result = wavedrom_text.description.replace(/\$code_block\$(\d+)\$/g, (_match, i) => code_blocks[i]);
         if (output_type === common_documenter.doc_output_type.HTML) {
             const showdown_highlight = require("showdown-highlight");
             const converter = new showdown.Converter({
@@ -761,6 +777,7 @@ export class Creator extends Section_creator_interface {
             converter.setFlavor('github');
             result = converter.makeHtml(result);
         }
+        result = this.insert_wavedrom(result, wavedrom_text.wavedrom, svg_path_dir, output_type);
         if (result !== '') {
             result = '\n' + result + '\n';
         }
