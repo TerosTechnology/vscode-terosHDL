@@ -4,6 +4,7 @@ let last_embed_svg;
 let pan_zoom;
 let last_svg = '';
 let last_nets = {};
+let mouse_down = { x: 0, y: 0 };
 
 ////////////////////////////////////////////////////////////////////////////////
 // Export SVG
@@ -176,6 +177,9 @@ function enhance_svg(embed_svg) {
         }
     }
 
+    embed_svg.addEventListener('mousedown', event => {
+        mouse_down = { x: event.clientX, y: event.clientY };
+    }, true);
     inner_svg.addEventListener('click', on_net_click);
 }
 
@@ -218,6 +222,7 @@ function add_net_label(parent, segments, bits, net_info) {
     const horizontal = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
 
     const name = net_info.name || bits;
+    const short_name = get_short_name(name);
     const label = parent.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "g");
     label.setAttribute('class', 'netlabel net_' + bits);
 
@@ -231,7 +236,7 @@ function add_net_label(parent, segments, bits, net_info) {
     label.appendChild(title);
 
     // Courier New 10px bold: 6px per character
-    const text_width = name.length * 6 + 4;
+    const text_width = short_name.length * 6 + 4;
     const text_height = 11;
     let text_x, text_y, text_anchor, rect_x, rect_y;
     if (horizontal) {
@@ -260,13 +265,28 @@ function add_net_label(parent, segments, bits, net_info) {
     text.setAttribute('x', text_x);
     text.setAttribute('y', text_y);
     text.setAttribute('text-anchor', text_anchor);
-    text.textContent = name;
+    text.textContent = short_name;
     label.appendChild(text);
 
     parent.appendChild(label);
 }
 
+// The long names are cut to keep the schematic readable, but not the bit range
+function get_short_name(name) {
+    const max_length = 48;
+    if (name.length <= max_length) {
+        return name;
+    }
+    const range_match = /\[[\d:]+\]$/.exec(name);
+    const range = range_match === null ? '' : range_match[0];
+    return name.substring(0, max_length - range.length - 1) + '…' + range;
+}
+
 function on_net_click(event) {
+    // The schematic is moved by dragging it, it is not a click in the net
+    if (Math.abs(event.clientX - mouse_down.x) > 4 || Math.abs(event.clientY - mouse_down.y) > 4) {
+        return;
+    }
     const bits = find_net_bits(event.target);
     if (bits === null) {
         return;
@@ -278,7 +298,8 @@ function on_net_click(event) {
             command: 'go_to_net',
             file: net_info.file || '',
             line: net_info.line || 0,
-            name: net_info.name || ''
+            name: net_info.name || '',
+            module: net_info.module || ''
         });
     }
 }

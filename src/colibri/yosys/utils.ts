@@ -19,6 +19,8 @@
 
 import * as fs from 'fs';
 import * as path_lib from 'path';
+import { LANGUAGE } from '../common/general';
+import { get_language_from_filepath } from '../utils/file_utils';
 
 export function normalizeNetlist(netlist: any): any {
     try {
@@ -79,6 +81,8 @@ export async function getSvgFromJson(outputYosys: any) {
 
 export type t_net_source_info = {
     name: string,
+    /** Yosys module of the net */
+    module: string,
     file: string,
     line: number
 };
@@ -91,8 +95,6 @@ type t_net_candidate = {
     name: string,
     src: string
 };
-
-const max_net_label_length = 48;
 
 /**
  * The Yosys JSON netlist numbers the bits of every module independently, so the
@@ -198,17 +200,18 @@ export function getNetsSourceInfo(netlist: any): t_nets_source_info {
         }
 
         for (const bits of Object.keys(best_by_bits)) {
-            nets_info[bits] = netCandidateToInfo(best_by_bits[bits]);
+            nets_info[bits] = netCandidateToInfo(best_by_bits[bits], module_name);
         }
 
         // The cells can be connected to a part of a net (bus slice). The
         // renderer draws those parts as independent nets, so register them too
         const connection_bits = getConnectionBits(module_i);
+        const bit_index = getBitIndex(netnames);
         for (const bits of connection_bits) {
             if (nets_info[bits] !== undefined) {
                 continue;
             }
-            const slice_info = getNetSliceInfo(netnames, bits);
+            const slice_info = getNetSliceInfo(bit_index, bits, module_name);
             if (slice_info !== undefined) {
                 nets_info[bits] = slice_info;
             }
@@ -247,23 +250,55 @@ function getConnectionBits(module_i: any): string[] {
     return Object.keys(connection_bits);
 }
 
-function getNetSliceInfo(netnames: any, bits_str: string): t_net_source_info | undefined {
-    const bits = bits_str.split(',');
-    let best: t_net_candidate | undefined = undefined;
-    let slice_start = -1;
+/** Positions of every bit in the nets with a real name */
+type t_bit_index = Map<number, { candidate: t_net_candidate, bits: any[], position: number }[]>;
+
+function getBitIndex(netnames: any): t_bit_index {
+    const bit_index: t_bit_index = new Map();
     for (const net_name of Object.keys(netnames)) {
         if (!isRealNetName(net_name)) {
-            continue;
-        }
-        const net_bits = (netnames[net_name].bits || []).map((bit) => String(bit));
-        const start = indexOfSubarray(net_bits, bits);
-        if (start < 0) {
             continue;
         }
         const candidate: t_net_candidate = {
             name: net_name,
             src: (netnames[net_name].attributes || {}).src || ''
         };
+        const bits: any[] = netnames[net_name].bits || [];
+        bits.forEach((bit, position) => {
+            if (typeof bit !== 'number') {
+                return;
+            }
+            const positions = bit_index.get(bit);
+            if (positions === undefined) {
+                bit_index.set(bit, [{ candidate, bits, position }]);
+            }
+            else {
+                positions.push({ candidate, bits, position });
+            }
+        });
+    }
+    return bit_index;
+}
+
+/**
+ * Get the net that has the bits of a slice. The index avoids searching in all the nets of the module: it takes
+ * too long in the big designs, and the extension is blocked in the meantime.
+ */
+function getNetSliceInfo(bit_index: t_bit_index, bits_str: string, module_name: string): t_net_source_info | undefined {
+    const bits = bits_str.split(',');
+    // The constant bits ("0", "1", "x"...) are not in the index
+    const first_bit = bits.findIndex((bit) => /^\d+$/.test(bit) && bit_index.has(Number(bit)));
+    if (first_bit < 0) {
+        return undefined;
+    }
+
+    let best: t_net_candidate | undefined = undefined;
+    let slice_start = -1;
+    for (const { candidate, bits: net_bits, position } of bit_index.get(Number(bits[first_bit])) || []) {
+        const start = position - first_bit;
+        if (start < 0 || !bits.every((bit, i) => String(net_bits[start + i]) === bit)) {
+            continue;
+        }
         if (best === undefined || isBetterNetCandidate(candidate, best)) {
             best = candidate;
             slice_start = start;
@@ -276,7 +311,8 @@ function getNetSliceInfo(netnames: any, bits_str: string): t_net_source_info | u
     const range = slice_start === slice_end ? `[${slice_start}]` : `[${slice_end}:${slice_start}]`;
     const src = parseSrcLocation(best.src);
     return {
-        name: makeNetLabel(best.name, range),
+        name: cleanNetName(best.name) + range,
+        module: module_name,
         file: src.file,
         line: src.line
     };
@@ -292,6 +328,13 @@ function isRealNetName(name: string): boolean {
 }
 
 function isBetterNetCandidate(candidate: t_net_candidate, current: t_net_candidate): boolean {
+    // "$0\count" is the next value of the register "count". If the net has also a name in the code, for example
+    // "next_count" in "count <= next_count", that one is the good name
+    const candidate_renamed = candidate.name.startsWith('$');
+    const current_renamed = current.name.startsWith('$');
+    if (candidate_renamed !== current_renamed) {
+        return current_renamed;
+    }
     const candidate_src = candidate.src !== '' ? 1 : 0;
     const current_src = current.src !== '' ? 1 : 0;
     if (candidate_src !== current_src) {
@@ -300,99 +343,137 @@ function isBetterNetCandidate(candidate: t_net_candidate, current: t_net_candida
     return candidate.name.length < current.name.length;
 }
 
-function netCandidateToInfo(candidate: t_net_candidate): t_net_source_info {
+function netCandidateToInfo(candidate: t_net_candidate, module_name: string): t_net_source_info {
     const src = parseSrcLocation(candidate.src);
     return {
         name: cleanNetName(candidate.name),
+        module: module_name,
         file: src.file,
         line: src.line
     };
 }
 
-/**
- * Clean a net name for display: the wires renamed by a Yosys pass keep the
- * original name in a "$0\<name>" alias, and the labels are truncated to keep
- * the schematic readable
- */
+/** The wires renamed by a Yosys pass keep the original name in a "$0\<name>" alias. */
 function cleanNetName(name: string): string {
     const renamed = /^\$0\\(.*)$/.exec(name);
-    const clean = renamed !== null ? renamed[1] : name;
-    if (clean.length > max_net_label_length) {
-        return clean.substring(0, max_net_label_length - 1) + '…';
-    }
-    return clean;
+    return renamed !== null ? renamed[1] : name;
 }
 
-function makeNetLabel(name: string, range: string): string {
-    let label = cleanNetName(name);
-    if (label.length + range.length > max_net_label_length) {
-        label = label.substring(0, max_net_label_length - range.length - 1) + '…';
+/** Lines of a file that belong to an entity, architecture, module... */
+type t_design_unit = {
+    /** Name of the entity or module. Empty if the unit has no nets (package, configuration...) */
+    module: string,
+    is_architecture: boolean,
+    language: LANGUAGE,
+    file: string,
+    first_line: number,
+    lines: string[]
+};
+
+const vhdl_unit = new RegExp([
+    '^\\s*(entity)\\s+(\\w+)\\s*(?:is\\b|$)',
+    '^\\s*(architecture)\\s+\\w+\\s+of\\s+(\\w+)\\s*(?:is\\b|$)',
+    '^\\s*(?:package|configuration|context)\\s+(?:body\\s+)?\\w+\\s+(?:of\\s+\\w+\\s+)?is\\b(?!\\s+new\\b)'
+].join('|'), 'i');
+const verilog_unit = /^\s*(?:(?:module|macromodule)\s+(?:(?:automatic|static)\s+)?(\w+)|(?:package|interface|program)\b)/;
+
+function getDesignUnits(source_path: string): t_design_unit[] {
+    const language = get_language_from_filepath(source_path);
+    const is_vhdl = language === LANGUAGE.VHDL;
+    const is_verilog = language === LANGUAGE.VERILOG || language === LANGUAGE.SYSTEMVERILOG;
+    if ((!is_vhdl && !is_verilog) || !fs.existsSync(source_path)) {
+        return [];
     }
-    return label + range;
+
+    const units: t_design_unit[] = [];
+    fs.readFileSync(source_path, 'utf-8').split(/\r?\n/).forEach((text, index) => {
+        const line = text.replace(is_vhdl ? /--.*$/ : /\/\/.*$/, '');
+        const match = (is_vhdl ? vhdl_unit : verilog_unit).exec(line);
+        if (match !== null) {
+            units.push({
+                module: (is_vhdl ? match[2] || match[4] : match[1]) || '',
+                is_architecture: is_vhdl && match[3] !== undefined,
+                language: language,
+                file: source_path,
+                first_line: index + 1,
+                lines: []
+            });
+        }
+        units[units.length - 1]?.lines.push(line);
+    });
+    return units;
 }
 
-function indexOfSubarray(haystack: string[], needle: string[]): number {
-    if (needle.length === 0 || needle.length > haystack.length) {
-        return -1;
-    }
-    for (let i = 0; i + needle.length <= haystack.length; i++) {
-        let found = true;
-        for (let j = 0; j < needle.length; j++) {
-            if (haystack[i + j] !== needle[j]) {
-                found = false;
-                break;
-            }
+/**
+ * Get the entity or module of a Yosys module. The names can be different:
+ *   - GHDL uses lower case and adds the generics to the name ("counter_8_11f6ad8e...").
+ *   - Yosys adds the parameters to the name ("$paramod\\counter\\WIDTH=s32'...").
+ */
+function getUnitsOfModule(units: t_design_unit[], module_name: string): t_design_unit[] {
+    const yosys_name = module_name.replace(/^\\/, '');
+    const verilog_names = yosys_name.startsWith('$paramod') ? yosys_name.split('\\') : [yosys_name];
+    const vhdl_name = yosys_name.toLowerCase();
+
+    const matches = units.filter((unit) => {
+        if (unit.module === '') {
+            return false;
         }
-        if (found) {
-            return i;
+        if (unit.language !== LANGUAGE.VHDL) {
+            return verilog_names.includes(unit.module);
         }
-    }
-    return -1;
+        return vhdl_name === unit.module.toLowerCase() || vhdl_name.startsWith(unit.module.toLowerCase() + '_');
+    });
+    // "fifo_ctrl_8" is the entity "fifo_ctrl", not "fifo"
+    const length = Math.max(...matches.map((unit) => unit.module.length));
+    return matches.filter((unit) => unit.module.length === length);
 }
 
 /**
  * Search the declaration of a net in HDL source files. Used as a fallback when
  * the netlist does not have the source location of the net (e.g. VHDL
- * netlists).
+ * netlists). It only searches in the entity or module of the net, because other
+ * ones can have a net with the same name. If it is not clear which one is the
+ * good one, it returns undefined.
  */
-export function findNetInSources(net_name: string,
+export function findNetInSources(net_name: string, module_name: string,
     source_paths: string[]): { file: string, line: number } | undefined {
-    if (net_name === '' || source_paths.length === 0) {
+    // The name of the net can have a bit range (e.g. "count[7:0]")
+    const base_name = net_name.replace(/\[.*$/, '');
+    if (base_name === '') {
         return undefined;
     }
 
-    // The name of the net can have a bit range (e.g. "count[7:0]"): search the
-    // base name too
-    const names = [net_name];
-    const base_name = net_name.replace(/\[.*\]$/, '');
-    if (base_name !== net_name && base_name !== '') {
-        names.push(base_name);
+    const units = getUnitsOfModule(source_paths.flatMap(getDesignUnits), module_name);
+    if (units.filter((unit) => !unit.is_architecture).length !== 1) {
+        return undefined;
     }
 
-    const patterns: RegExp[] = [];
-    for (const name of names) {
-        const escaped = escapeRegExp(name);
-        // Verilog declaration
-        patterns.push(new RegExp(`\\b(?:input|output|inout|wire|reg|logic)\\b[^;]*\\b${escaped}\\b`));
-        // VHDL signal/generic declaration
-        patterns.push(new RegExp(`\\b(?:signal|generic)\\b[^;]*\\b${escaped}\\b`));
-        // VHDL port/signal declaration
-        patterns.push(new RegExp(`\\b${escaped}\\b\\s*:`));
-        // Any occurrence
-        patterns.push(new RegExp(`\\b${escaped}\\b`));
-    }
+    const name = `(?<![\\w$])${escapeRegExp(base_name)}(?![\\w$])`;
+    const declarations = {
+        vhdl: [`\\bsignal\\b[^;:]*${name}`, `${name}\\s*(?:,[\\w\\s,]*)?:(?!=)`],
+        verilog: [`\\b(?:input|output|inout|wire|reg|logic)\\b[^;]*${name}`]
+    };
+    const patterns = [...(units[0].language === LANGUAGE.VHDL ? declarations.vhdl : declarations.verilog),
+        // Any other line with the net
+        name];
 
     for (const pattern of patterns) {
-        for (const source_path of source_paths) {
-            if (!fs.existsSync(source_path)) {
-                continue;
+        const found: { is_architecture: boolean, file: string, line: number }[] = [];
+        for (const unit of units) {
+            const regexp = new RegExp(pattern, unit.language === LANGUAGE.VHDL ? 'i' : '');
+            const index = unit.lines.findIndex((line) => regexp.test(line));
+            if (index >= 0) {
+                found.push({ is_architecture: unit.is_architecture, file: unit.file, line: unit.first_line + index });
             }
-            const lines = fs.readFileSync(source_path, 'utf-8').split(/\r?\n/);
-            for (let i = 0; i < lines.length; i++) {
-                if (pattern.test(lines[i])) {
-                    return { file: source_path, line: i + 1 };
-                }
-            }
+        }
+        // The ports are in the entity. An entity can have several architectures with the same signals
+        const declaration = found.find((element) => !element.is_architecture);
+        const result = declaration || (found.length === 1 ? found[0] : undefined);
+        if (result !== undefined) {
+            return { file: result.file, line: result.line };
+        }
+        if (found.length > 1) {
+            return undefined;
         }
     }
     return undefined;

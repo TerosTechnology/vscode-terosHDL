@@ -124,7 +124,7 @@ export class Schematic_manager extends Base_webview {
                         this.export_as(message.type, message.svg);
                         return;
                     case 'go_to_net':
-                        this.go_to_net_source(message.file, message.line, message.name);
+                        this.go_to_net_source(message.file, message.line, message.name, message.module);
                         return;
                 }
             },
@@ -400,14 +400,14 @@ export class Schematic_manager extends Base_webview {
     //////////////////////////////////////////////////////////////////////////////
     // Go to the source of a net
     //////////////////////////////////////////////////////////////////////////////
-    async go_to_net_source(file: string, line: number, net_name: string) {
+    async go_to_net_source(file: string, line: number, net_name: string, module_name: string) {
         let target_file = file;
         let target_line = line;
 
         if (target_file === '' || !check_if_path_exist(target_file)) {
             // The netlist does not have the source location of the net (e.g. VHDL
             // netlists): search the net declaration in the source files
-            const found = this.find_net_in_sources(net_name);
+            const found = this.find_net_in_sources(net_name, module_name);
             if (found !== undefined) {
                 target_file = found.file;
                 target_line = found.line;
@@ -438,8 +438,8 @@ export class Schematic_manager extends Base_webview {
      * schematic. Used as a fallback when the netlist does not have the source
      * location of the net.
      */
-    find_net_in_sources(net_name: string): { file: string, line: number } | undefined {
-        return findNetInSources(net_name, this.last_sources.map((source) => source.name));
+    find_net_in_sources(net_name: string, module_name: string): { file: string, line: number } | undefined {
+        return findNetInSources(net_name, module_name, this.last_sources.map((source) => source.name));
     }
 }
 

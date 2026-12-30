@@ -18,6 +18,8 @@
 // along with TerosHDL.  If not, see <https://www.gnu.org/licenses/>.
 
 import { findNetInSources, getNetsSourceInfo, makeBitIdsUnique, parseSrcLocation } from '../../src/colibri/yosys/utils';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path_lib from 'path';
 
 function get_netlist_fixture(): any {
@@ -185,10 +187,10 @@ describe('Yosys utils', () => {
             makeBitIdsUnique(netlist);
             const nets_info = getNetsSourceInfo(netlist);
 
-            expect(nets_info['2']).toEqual({ name: 'clk', file: '/src/sub.v', line: 2 });
-            expect(nets_info['3,4']).toEqual({ name: 'q', file: '/src/sub.v', line: 5 });
-            expect(nets_info['13']).toEqual({ name: 'clk', file: '/src/top.v', line: 2 });
-            expect(nets_info['14,15']).toEqual({ name: 'q', file: '/src/top.v', line: 5 });
+            expect(nets_info['2']).toEqual({ name: 'clk', module: 'sub', file: '/src/sub.v', line: 2 });
+            expect(nets_info['3,4']).toEqual({ name: 'q', module: 'sub', file: '/src/sub.v', line: 5 });
+            expect(nets_info['13']).toEqual({ name: 'clk', module: 'top', file: '/src/top.v', line: 2 });
+            expect(nets_info['14,15']).toEqual({ name: 'q', module: 'top', file: '/src/top.v', line: 5 });
         });
 
         it('prefers the real netname when several netnames share the same bits', () => {
@@ -208,7 +210,18 @@ describe('Yosys utils', () => {
 
             // '$0\\q[1:0]' is a real name ('$procmux$1_Y' is auto-generated and
             // filtered out) and the '$0\\' prefix is removed
-            expect(nets_info['5,6']).toEqual({ name: 'q[1:0]', file: '/src/sub.v', line: 8 });
+            expect(nets_info['5,6']).toEqual({ name: 'q[1:0]', module: 'sub', file: '/src/sub.v', line: 8 });
+        });
+
+        it('prefers the name of the code to the next value of a register', () => {
+            const netlist = get_netlist_fixture();
+            // q <= next_value;
+            netlist.modules.sub.netnames.next_value = { bits: [5, 6], attributes: { src: '/src/sub.v:6.10-6.20' } };
+            expect(getNetsSourceInfo(netlist)['5,6'])
+                .toEqual({ name: 'next_value', module: 'sub', file: '/src/sub.v', line: 6 });
+
+            netlist.modules.sub.netnames.next_value.attributes = {};
+            expect(getNetsSourceInfo(netlist)['5,6'].name).toBe('next_value');
         });
 
         it('does not register the nets with only auto-generated names', () => {
@@ -233,7 +246,7 @@ describe('Yosys utils', () => {
             const nets_info = getNetsSourceInfo(netlist);
 
             // the mux B port is connected to bit 0 of 'q' ([3, 4])
-            expect(nets_info['3']).toEqual({ name: 'q[0]', file: '/src/sub.v', line: 5 });
+            expect(nets_info['3']).toEqual({ name: 'q[0]', module: 'sub', file: '/src/sub.v', line: 5 });
         });
 
         it('registers the multi-bit bus slices with the bit range', () => {
@@ -244,8 +257,45 @@ describe('Yosys utils', () => {
             const nets_info = getNetsSourceInfo(netlist);
 
             // bits [11, 12] are bits [2:1] of 'wide' ([10, 11, 12, 13])
-            expect(nets_info['11,12']).toEqual({ name: 'wide[2:1]', file: '/src/sub.v', line: 9 });
+            expect(nets_info['11,12']).toEqual({ name: 'wide[2:1]', module: 'sub', file: '/src/sub.v', line: 9 });
         });
+
+        it('keeps the complete name of the nets', () => {
+            const netlist = get_netlist_fixture();
+            const long_name = 'a_very_long_name_'.repeat(5);
+            netlist.modules.sub.netnames[long_name] = { bits: [10, 11, 12], attributes: {} };
+            netlist.modules.sub.cells.mux.connections.B = [11, 12];
+            const nets_info = getNetsSourceInfo(netlist);
+
+            expect(nets_info['10,11,12'].name).toBe(long_name);
+            expect(nets_info['11,12'].name).toBe(`${long_name}[2:1]`);
+        });
+
+        it('registers the slices with constant bits', () => {
+            const netlist = get_netlist_fixture();
+            netlist.modules.sub.netnames.mixed = { bits: ['0', 10, 11, '1'], attributes: { src: '/src/sub.v:9.1' } };
+            netlist.modules.sub.cells.mux.connections.B = ['0', 10];
+            netlist.modules.sub.cells.mux.connections.A = ['0'];
+            const nets_info = getNetsSourceInfo(netlist);
+
+            expect(nets_info['0,10']).toEqual({ name: 'mixed[1:0]', module: 'sub', file: '/src/sub.v', line: 9 });
+            expect(nets_info['0']).toBeUndefined();
+        });
+
+        it('does not need a long time in a big design', () => {
+            // It took more than one minute when all the nets were read for every slice
+            const module_i: any = { ports: {}, netnames: {}, cells: {} };
+            const num_nets = 10000;
+            for (let i = 0; i < num_nets; i++) {
+                const bits = Array.from({ length: 32 }, (_, bit) => 2 + i * 32 + bit);
+                module_i.netnames[`net_${i}`] = { bits: bits, attributes: {} };
+                module_i.cells[`cell_${i}`] = { connections: { A: bits.slice(0, 8), B: bits.slice(8, 9), Y: bits } };
+            }
+            const nets_info = getNetsSourceInfo({ modules: { big: module_i } });
+
+            expect(Object.keys(nets_info)).toHaveLength(num_nets * 3);
+            expect(nets_info[String(2 + (num_nets - 1) * 32 + 8)].name).toBe(`net_${num_nets - 1}[8]`);
+        }, 10000);
 
         it('does not register the nets without a matching netname', () => {
             const netlist = get_netlist_fixture();
@@ -266,38 +316,119 @@ describe('Yosys utils', () => {
         const vhdl_top = path_lib.join(vhdl_dir, 'counter_top.vhd');
 
         it('finds a Verilog net declaration', () => {
-            expect(findNetInSources('count', [verilog_logic, verilog_top]))
+            expect(findNetInSources('count', 'counter_logic', [verilog_logic, verilog_top]))
                 .toEqual({ file: verilog_logic, line: 5 });
-            expect(findNetInSources('clk', [verilog_logic, verilog_top]))
+            expect(findNetInSources('clk', 'counter_logic', [verilog_logic, verilog_top]))
                 .toEqual({ file: verilog_logic, line: 2 });
         });
 
         it('finds a Verilog net declaration of the top module', () => {
-            expect(findNetInSources('count_out', [verilog_logic, verilog_top]))
+            expect(findNetInSources('count_out', 'counter_top', [verilog_logic, verilog_top]))
                 .toEqual({ file: verilog_top, line: 5 });
         });
 
         it('finds a VHDL net declaration', () => {
-            expect(findNetInSources('count', [vhdl_logic, vhdl_top]))
+            expect(findNetInSources('count', 'counter_logic', [vhdl_logic, vhdl_top]))
                 .toEqual({ file: vhdl_logic, line: 10 });
-            expect(findNetInSources('r0_count', [vhdl_logic, vhdl_top]))
+            expect(findNetInSources('r0_count', 'counter_logic', [vhdl_logic, vhdl_top]))
                 .toEqual({ file: vhdl_logic, line: 15 });
-            expect(findNetInSources('internal_count', [vhdl_logic, vhdl_top]))
+            expect(findNetInSources('internal_count', 'counter_top', [vhdl_logic, vhdl_top]))
                 .toEqual({ file: vhdl_top, line: 17 });
         });
 
         it('finds a net declared with a bit range in the name', () => {
-            expect(findNetInSources('count[7:0]', [verilog_logic, verilog_top]))
+            expect(findNetInSources('count[7:0]', 'counter_logic', [verilog_logic, verilog_top]))
                 .toEqual({ file: verilog_logic, line: 5 });
         });
 
         it('does not find a net that is not in the sources', () => {
-            expect(findNetInSources('nonexistent_net', [verilog_logic, verilog_top]))
+            expect(findNetInSources('nonexistent_net', 'counter_logic', [verilog_logic, verilog_top]))
                 .toBeUndefined();
-            expect(findNetInSources('', [verilog_logic])).toBeUndefined();
-            expect(findNetInSources('count', [])).toBeUndefined();
-            expect(findNetInSources('count', [path_lib.join(verilog_dir, 'missing.v')]))
+            expect(findNetInSources('', 'counter_logic', [verilog_logic])).toBeUndefined();
+            expect(findNetInSources('count', 'counter_logic', [])).toBeUndefined();
+            expect(findNetInSources('count', 'counter_logic', [path_lib.join(verilog_dir, 'missing.v')]))
                 .toBeUndefined();
+        });
+
+        describe('with the same net in several entities', () => {
+            let folder: string;
+
+            beforeEach(() => {
+                folder = fs.mkdtempSync(path_lib.join(os.tmpdir(), 'teroshdl-nets-'));
+            });
+
+            afterEach(() => {
+                fs.rmSync(folder, { recursive: true, force: true });
+            });
+
+            function write(name: string, lines: string[]): string {
+                const file = path_lib.join(folder, name);
+                fs.writeFileSync(file, lines.join('\n'));
+                return file;
+            }
+
+            function entity(name: string, signal: string): string[] {
+                return [`entity ${name} is`, '  port (clk, rst : in bit);', 'end;',
+                    `architecture rtl of ${name} is`, `  signal ${signal} : bit;`, 'begin', 'end;'];
+            }
+
+            it('searches only in the entity of the net', () => {
+                const files = [write('a.vhd', entity('a', 'data')), write('b.vhd', ['', ...entity('b', 'data')])];
+                expect(findNetInSources('data', 'a', files)).toEqual({ file: files[0], line: 5 });
+                expect(findNetInSources('data', 'b', files)).toEqual({ file: files[1], line: 6 });
+                expect(findNetInSources('rst', 'b', files)).toEqual({ file: files[1], line: 3 });
+            });
+
+            it('searches in the good entity when the file has several ones', () => {
+                const file = write('all.vhd', [...entity('a', 'data'), 'package p is', '  signal other : bit;', 'end;',
+                    ...entity('b', 'data')]);
+                expect(findNetInSources('data', 'a', [file])).toEqual({ file: file, line: 5 });
+                expect(findNetInSources('data', 'b', [file])).toEqual({ file: file, line: 15 });
+                expect(findNetInSources('other', 'a', [file])).toBeUndefined();
+            });
+
+            it('finds the entity with the names of GHDL', () => {
+                // GHDL writes the names in lower case and adds the generics to the name of the entity
+                const files = [write('a.vhd', entity('Fifo', 'My_Data')), write('b.vhd', entity('Fifo_Ctrl', 'My_Data'))];
+                expect(findNetInSources('my_data', 'fifo', files)?.file).toBe(files[0]);
+                expect(findNetInSources('my_data[3:0]', 'fifo_8_11f6ad8ec52a2984', files)?.file).toBe(files[0]);
+                expect(findNetInSources('my_data', 'fifo_ctrl_8', files)?.file).toBe(files[1]);
+                expect(findNetInSources('my_data', 'fifo2', files)).toBeUndefined();
+            });
+
+            it('finds the module with the names of Yosys', () => {
+                const file = write('a.v', ['module other (input data);', 'endmodule',
+                    'module counter #(parameter WIDTH = 4) (', '  input [WIDTH-1:0] data);', 'endmodule']);
+                expect(findNetInSources('data', "$paramod\\counter\\WIDTH=s32'00000000000000000000000000001000", [file]))
+                    .toEqual({ file: file, line: 4 });
+                expect(findNetInSources('data', '$paramod$0c4b8e\\counter', [file])).toEqual({ file: file, line: 4 });
+                // The names of Verilog are case sensitive
+                expect(findNetInSources('data', 'Counter', [file])).toBeUndefined();
+                expect(findNetInSources('Data', 'counter', [file])).toBeUndefined();
+            });
+
+            it('finds the signals of an architecture that is in other file', () => {
+                const lines = entity('a', 'data');
+                const files = [write('ent.vhd', lines.slice(0, 3)), write('arch.vhd', lines.slice(3))];
+                expect(findNetInSources('data', 'a', files)).toEqual({ file: files[1], line: 2 });
+                expect(findNetInSources('clk', 'a', files)).toEqual({ file: files[0], line: 2 });
+            });
+
+            it('does not select one if it is not clear', () => {
+                const lines = entity('a', 'data');
+                const same_entity = [write('a1.vhd', lines), write('a2.vhd', lines)];
+                expect(findNetInSources('data', 'a', same_entity)).toBeUndefined();
+                const two_architectures = [write('a.vhd', [...lines, ...lines.slice(3)])];
+                expect(findNetInSources('data', 'a', two_architectures)).toBeUndefined();
+                // The ports are the same for all the architectures
+                expect(findNetInSources('clk', 'a', two_architectures)?.line).toBe(2);
+            });
+
+            it('ignores the comments and the names that only start with the same text', () => {
+                const file = write('a.vhd', ['entity a is', '  -- data : not this one', '  port (data_valid : in bit;',
+                    '    data : in bit);', 'end;']);
+                expect(findNetInSources('data', 'a', [file])).toEqual({ file: file, line: 4 });
+            });
         });
     });
 });
