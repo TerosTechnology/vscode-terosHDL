@@ -21,6 +21,7 @@ import {
     getTopLevel, 
     getVhdlFiles, 
     groupFilesByLibrary, 
+    getAnalyzeSteps,
     getRelativeFilePath 
 } from '../../../../src/colibri/project_manager/tool/ghdl/utils';
 import { 
@@ -294,6 +295,34 @@ describe('GHDL Utils', () => {
             const result: Map<string, string[]> = groupFilesByLibrary(mockProjectDefinition, defaultConfig);
             
             expect(result.size).toBe(0);
+        });
+    });
+
+    describe('getAnalyzeSteps', () => {
+        function steps_of(files: Array<[string, string?]>, config = defaultConfig) {
+            (mockProjectDefinition.file_manager.get_compile_order as jest.Mock).mockReturnValue(
+                files.map(([name, logical_name]) => ({ name, logical_name, file_type: LANGUAGE.VHDL })));
+            return getAnalyzeSteps(mockProjectDefinition, config);
+        }
+
+        test('should keep the compile order when a library depends on another one', () => {
+            expect(steps_of([['a.vhd', 'work'], ['p.vhd', 'mylib'], ['b.vhd', 'work']])).toEqual(
+                [['work', ['a.vhd']], ['mylib', ['p.vhd']], ['work', ['b.vhd']]]);
+        });
+
+        test('should put the consecutive files of a library in the same step', () => {
+            expect(steps_of([['p.vhd', 'mylib'], ['q.vhd', 'mylib'], ['a.vhd', 'work'], ['b.vhd']])).toEqual(
+                [['mylib', ['p.vhd', 'q.vhd']], ['work', ['a.vhd', 'b.vhd']]]);
+        });
+
+        test('should use the configured work library and the relative path', () => {
+            const config = { ...defaultConfig, work_library: 'custom_work' };
+            expect(steps_of([[path.join(tempDir, 'src', 'a.vhd')]], config)).toEqual(
+                [['custom_work', [path.join('src', 'a.vhd')]]]);
+        });
+
+        test('should return no steps when no VHDL files exist', () => {
+            expect(steps_of([])).toEqual([]);
         });
     });
 
