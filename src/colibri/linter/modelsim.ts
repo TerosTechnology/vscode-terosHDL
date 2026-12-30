@@ -21,8 +21,12 @@ import { get_language_from_filepath } from "../utils/file_utils";
 import { LANGUAGE } from "../common/general";
 import { Base_linter } from "./base_linter";
 import * as common from "./common";
-import { get_random_folder_in_home_directory } from "../process/utils";
 import { remove_directory } from "../utils/file_utils";
+import { Process } from "../process/process";
+import * as logger from "../logger/logger";
+import * as fs from "fs";
+import * as os from "os";
+import * as path_lib from "path";
 
 export class Modelsim extends Base_linter {
     binary = "vlog";
@@ -37,26 +41,40 @@ export class Modelsim extends Base_linter {
         return true;
     }
 
-    set_binary(file: string): string {
-        const work_directory = get_random_folder_in_home_directory();
+    set_binary(file: string, library: string) {
         const file_lang = get_language_from_filepath(file);
         let extra_cmd = "";
         let binary = "";
         if (file_lang === LANGUAGE.VHDL) {
             binary = "vcom";
-            extra_cmd = `-quiet -nologo -2008 -work ${work_directory}`;
+            extra_cmd = `-quiet -nologo -2008 -work "${library}"`;
         }
         else if (file_lang === LANGUAGE.SYSTEMVERILOG) {
             binary = "vlog";
-            extra_cmd = `-quiet -nologo -sv -work ${work_directory}`;
+            extra_cmd = `-quiet -nologo -sv -work "${library}"`;
         }
         else {
             binary = "vlog";
-            extra_cmd = `-quiet -nologo -work ${work_directory}`;
+            extra_cmd = `-quiet -nologo -work "${library}"`;
         }
         this.binary = binary;
         this.extra_cmd = extra_cmd;
-        return work_directory;
+    }
+
+    /**
+     * Create the library where the file is compiled. If the library does not exist, vcom and vlog call vlib
+     * by themselves and it can fail.
+     * @param library Library path
+     * @param options Linter options
+     */
+    private async create_library(library: string, options: common.l_options): Promise<void> {
+        this.binary = "vlib";
+        const command = `${this.getToolPath(options.path)} "${library}"`;
+        logger.Logger.log(`Creating the ModelSim library with command: ${command}`);
+
+        const result = await new Process().exec_wait(command, { cwd: path_lib.dirname(library) });
+        logger.Logger.log(`${library} || ${result.stdout}`);
+        logger.Logger.log(`${library} || ${result.stderr}`);
     }
 
     parse_output(output: string, file: string) {
@@ -87,7 +105,8 @@ export class Modelsim extends Base_linter {
                         if (m !== null) {
                             const message = m[5];
                             let code = m[4];
-                            const line = parseInt(m[2]) - 1;
+                            // Some errors are not in a line of the file
+                            const line = m[2] === undefined ? 0 : parseInt(m[2]) - 1;
 
                             if (code === undefined) {
                                 code = '';
@@ -115,14 +134,18 @@ export class Modelsim extends Base_linter {
     }
 
     async lint(file: string, options: common.l_options): Promise<common.l_error[]> {
-        const work_directory = this.set_binary(file);
-        const result = await this.exec_linter(file, options);
+        const source_file = file.replace(/\\ /g, ' ');
+        const work_directory = fs.mkdtempSync(path_lib.join(os.tmpdir(), "teroshdl_modelsim_"));
+        try {
+            const library = path_lib.join(work_directory, "work");
+            await this.create_library(library, options);
 
-        file = file.replace(/\\ /g, ' ');
-        const errors_str = result.stdout;
-        const errors = this.parse_output(errors_str, file);
-        // Remove work directory
-        remove_directory(work_directory);
-        return errors;
+            this.set_binary(file, library);
+            const result = await this.exec_linter(file, options);
+            return this.parse_output(result.stdout, source_file);
+        }
+        finally {
+            remove_directory(work_directory);
+        }
     }
 }
