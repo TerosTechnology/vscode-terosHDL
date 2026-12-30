@@ -129,4 +129,47 @@ entity e is port (a : in bit); end entity;`;
             /<span style="display:block;overflow-x:auto"><svg [^>]*class="WaveDrom"[^]*<\/svg><\/span>/);
         expect(await get_document(code, LANGUAGE.VHDL, MARKDOWN)).not.toContain('<span');
     });
+
+    it('The texts of a wide diagram are not clipped', async () => {
+        const get_diagram = async (code: string, language: LANGUAGE) => {
+            await get_document(code, language, MARKDOWN);
+            const svg = fs.readFileSync(path_lib.join(output_dir, 'wide.svg')).toString();
+            const get_number = (text: string, attribute: string) =>
+                Number((text.match(new RegExp(` ${attribute}="([\\d.]+)"`)) as string[])[1]);
+            const boxes = (svg.match(/<rect [^>]*>/g) as string[]).map(inst =>
+                ({ start: get_number(inst, 'x'), end: get_number(inst, 'x') + get_number(inst, 'width') }));
+            const texts = (svg.match(/<text [^>]*><tspan [^>]*>[^<]*/g) as string[]).map(inst => {
+                const text = (inst.split('>').pop() as string).trim();
+                // Real width of the capital letters in Helvetica, without M and W
+                const width = 20 * [...text].reduce((sum, item) => sum + (/[A-Z]/.test(item) ? 0.7 : 0.556), 0);
+                const x = get_number(inst, 'x');
+                const is_end = inst.includes('text-anchor="end"');
+                return { text: text, start: is_end ? x - width : x, end: is_end ? x : x + width };
+            });
+            return { width: Number((svg.match(/viewBox="0 0 ([\d.]+)/) as string[])[1]), boxes: boxes, texts: texts };
+        };
+
+        const result = await get_diagram(`
+entity wide is
+    generic (NUMBER_OF_ELEMENTS_IN_THE_LIST : POSITIVE_NUMBER_OF_ELEMENTS_IN_THE_LIST);
+    port (
+        INPUT_DATA_OF_THE_BLOCK : in STD_LOGIC_VECTOR_OF_NUMBER_OF_ELEMENTS_IN_THE_LIST;
+        OUTPUT_DATA_OF_THE_BLOCK : out STD_LOGIC_VECTOR_OF_NUMBER_OF_ELEMENTS_IN_THE_LIST
+    );
+end entity;`, LANGUAGE.VHDL);
+        const [box] = result.boxes;
+        expect(result.texts).toHaveLength(6);
+        result.texts.forEach(text => {
+            expect(text.start).toBeGreaterThan(0);
+            expect(text.end).toBeLessThan(result.width);
+        });
+        result.texts.filter(text => !/^(STD|POSITIVE)/.test(text.text)).forEach(text => {
+            expect(text.start).toBeGreaterThan(box.start);
+            expect(text.end).toBeLessThan(box.end);
+        });
+
+        // The special characters are not modified
+        const sv = await get_diagram('module wide(input [`A*2-1:0] a, output b); endmodule', LANGUAGE.SYSTEMVERILOG);
+        expect(sv.texts.map(inst => inst.text)).toContain('[`A*2-1:0]');
+    });
 });

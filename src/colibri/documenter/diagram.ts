@@ -115,6 +115,16 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
         width = width * 1.5;
     }
 
+    // The previous sizes are calculated with the number of characters. Increase them if the text doesn't fit
+    const type_offset = TEXT_SPACE + TEXT_SPACE_PIN;
+    const type_width_left = max_text_width([...generics[TYPE_FIELD], ...in_ports[TYPE_FIELD]], SIZE);
+    const type_width_right = max_text_width(out_ports[TYPE_FIELD], SIZE);
+    const name_width = Math.max(
+        max_text_width(generics[NAME_FIELD], SIZE),
+        max_text_width(in_ports[NAME_FIELD], SIZE) + TEXT_SPACE + max_text_width(out_ports[NAME_FIELD], SIZE)
+    );
+    locx = Math.max(locx, type_width_left + type_offset);
+    width = Math.max(width, name_width + 2 * TEXT_SPACE);
 
     let min_x = 0;
     let max_x = 0;
@@ -264,7 +274,10 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
         }
     }
 
-    const total_width = max_x + (SIZE / 2) * max_lenght_text_out_type + 2 * OFFSET;
+    const total_width = Math.max(
+        max_x + (SIZE / 2) * max_lenght_text_out_type + 2 * OFFSET,
+        locx + width + type_offset + type_width_right
+    );
     canvas.viewbox(0, 0, total_width, 2 * OFFSET + total_high);
 
     if (in_ports[NAME_FIELD].length > 0 || out_ports[NAME_FIELD].length > 0 || generics[NAME_FIELD].length > 0) {
@@ -275,6 +288,34 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
         // Else return an empty value
         return '';
     }
+}
+
+/**
+ * Get the approximate width of the longest text, it is a bit bigger than the real one.
+ *
+ * @param texts List of texts
+ * @param size Size of the font
+ */
+function max_text_width(texts: string[], size: number): number {
+    const get_width = (text: string) => {
+        let width = 0;
+        for (const character of text.trim()) {
+            if (/[mwMW@%]/.test(character)) {
+                width += 0.95;
+            }
+            else if (/[A-Z&]/.test(character)) {
+                width += 0.73;
+            }
+            else if (/[ijl()[\]:;,.'|!/ -]/.test(character)) {
+                width += 0.36;
+            }
+            else {
+                width += 0.57;
+            }
+        }
+        return width * size;
+    };
+    return Math.ceil(Math.max(0, ...texts.map(get_width)));
 }
 
 /**
@@ -313,17 +354,6 @@ function draw_line(canvas, locx, text_space, locy, size, type) {
 }
 
 /**
- * This function replaces the character '`' for '\`'
- *
- * @param input string to normalize the
- * @returns normalized string
- */
-function nomalize_str(input: string): string {
-    return input.replace(/`/g, '\\`');
-}
-
-
-/**
  * This function returns the generics of the code.
  *
  * @param structure Structure with the HDL code
@@ -340,9 +370,9 @@ function get_generics(structure: common_hdl.Hdl_element, generic_name_field: num
     // Check the generics
     for (let i = 0; i < generic_list.length; i++) {
         // normalize the generics name
-        generic_str[generic_name_field][i] = '   ' + nomalize_str(generic_list[i].info.name) + ' ';
+        generic_str[generic_name_field][i] = '   ' + generic_list[i].info.name + ' ';
         // normalize the generics type
-        generic_str[generic_type_field][i] = '   ' + nomalize_str(generic_list[i].type) + ' ';
+        generic_str[generic_type_field][i] = '   ' + generic_list[i].type + ' ';
     }
     // String with the generics
     return generic_str;
@@ -407,9 +437,9 @@ function get_ports_in(structure: common_hdl.Hdl_element,
         // if the port is an input
         if (INPUT_LABEL_LIST.includes(port_list[i].direction)) {
             // normalize the ports name
-            str_in[input_port_name_field][input_index] = '   ' + nomalize_str(port_list[i].info.name) + ' ';
+            str_in[input_port_name_field][input_index] = '   ' + port_list[i].info.name + ' ';
             // normalize the ports type
-            str_in[input_port_type_field][input_index] = '   ' + nomalize_str(port_list[i].type) + ' ';
+            str_in[input_port_type_field][input_index] = '   ' + port_list[i].type + ' ';
 
             // If there are an input port, increment the index
             input_index++;
@@ -442,9 +472,9 @@ function get_ports_out(structure: common_hdl.Hdl_element,
     for (let i = 0; i < port_list.length; i++) {
         if (OUTPUT_LABEL_LIST.includes(port_list[i].direction)) {
             // normalize the ports name
-            str_out[output_port_name_field][output_index] = '   ' + nomalize_str(port_list[i].info.name) + ' ';
+            str_out[output_port_name_field][output_index] = '   ' + port_list[i].info.name + ' ';
             // normalize the ports type
-            str_out[output_port_type_field][output_index] = '   ' + nomalize_str(port_list[i].type) + ' ';
+            str_out[output_port_type_field][output_index] = '   ' + port_list[i].type + ' ';
 
             // If there are an output port, increment the index
             output_index++;

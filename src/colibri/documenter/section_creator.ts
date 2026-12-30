@@ -268,8 +268,7 @@ export class Creator extends Section_creator_interface {
         if (hdl_element.hdl_type === common_hdl.TYPE_HDL_ELEMENT.ENTITY) {
             const markdown_section_title = `\n## ${translator.get_str('Diagram')}\n`;
             section += this.transform(markdown_section_title, output_type);
-            // eslint-disable-next-line max-len
-            const svg_diagram = (this.get_diagram_svg_from_code_tree(hdl_element) + "\n").replace(/\*/g, "\\*").replace(/S`/g, "\\`");
+            const svg_diagram = this.get_diagram_svg_from_code_tree(hdl_element) + "\n";
             if (output_type === common_documenter.doc_output_type.HTML) {
                 section += svg_diagram;
             }
