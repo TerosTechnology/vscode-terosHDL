@@ -46,7 +46,8 @@ export function get_template(language: LANGUAGE, template_name: string, template
     };
     const instance_text = format_verilog_instance(template_options["name"],
         to_instance_items(template_options["generic"]),
-        to_instance_items(template_options["port"]));
+        to_instance_items(template_options["port"]),
+        template_options["indent"][1]);
     template_options["instance_text"] = instance_text;
     // The instance is embedded inside a testbench one indent level deeper.
     template_options["instance_indented"] =
