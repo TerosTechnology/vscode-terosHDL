@@ -60,4 +60,62 @@ package pkg is
 end package pkg;`, '!');
         expect(get_descriptions(element.get_constant_array())).toEqual([['A', 'first'], ['B', 'second'], ['C', 'third']]);
     });
+
+    it('Package before the entity', async () => {
+        const code = `
+library IEEE;
+use IEEE.Std_Logic_1164.all;
+--! the package
+package top_Comp_Pkg is
+  component top is
+    generic (W : integer := 3);
+    port (a : in std_logic);
+  end component top;
+end package top_Comp_Pkg;
+
+library IEEE;
+use IEEE.Std_Logic_1164.all;
+--! my entity
+entity top is
+  generic (W : integer := 3); --! width
+  port (
+    a : in std_logic; --! port a
+    b : out std_logic
+  );
+end entity top;
+
+architecture body_top of top is
+  type state_t is (IDLE, RUN);
+  signal state : state_t; --! signal state
+begin
+  --! my process
+  p: process(a) begin
+    case state is
+      when IDLE => state <= RUN;
+      when RUN => state <= IDLE;
+    end case;
+  end process;
+end architecture body_top;`;
+        const element = await parser.get_all(code, '!');
+        expect(element.hdl_type).toBe('entity');
+        expect(element.name).toBe('top');
+        expect(element.description.trim()).toBe('my entity');
+        expect(element.get_generic_array().map((inst: any) => inst.info.name)).toEqual(['W']);
+        expect(get_descriptions(element.get_port_array())).toEqual([['a', 'port a'], ['b', '']]);
+        expect(get_descriptions(element.get_signal_array())).toEqual([['state', 'signal state']]);
+        expect(get_descriptions(element.get_process_array())).toEqual([['p', 'my process']]);
+
+        const fsm = await parser.get_svg_sm(code, '!');
+        expect(fsm.structure.map((inst: any) => inst.state_variable_name)).toEqual(['state']);
+    });
+
+    it('Architecture of the entity', async () => {
+        const element = await parser.get_all(`
+entity first is end;
+entity second is end;
+architecture rtl of second is signal b : bit; begin end;
+architecture rtl of FIRST is signal a : bit; begin end;`, '!');
+        expect(element.name).toBe('first');
+        expect(element.get_signal_array().map((inst: any) => inst.info.name)).toEqual(['a']);
+    });
 });
