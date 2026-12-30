@@ -254,4 +254,42 @@ describe('standalone_vhdl', () => {
         const expected_result_fix = normalize_breakline_windows(expected_result);
         expect(result.code_formatted).toBe(expected_result_fix);
     });
+
+    // The formatter can only change the spaces and the case: the words must be the same
+    function get_tokens(code: string): string[] {
+        return code.toLowerCase().match(/\w+|[^\s\w]/g) ?? [];
+    }
+
+    const code_list: [string, string][] = [
+        ['entity in one line', 'entity e is port (a : in std_logic; b : out std_logic); end entity;\n'],
+        ['entity with generic in one line',
+            'entity e is generic (G : integer := 1); port (a : in std_logic); end entity;\n'],
+        ['component in one line',
+            'architecture r of e is\n  component c is port (a : in std_logic); end component;\n'
+            + '  component d generic (G : integer); port (a : in std_logic); end component;\nbegin\nend architecture;\n'],
+        ['instances in one line',
+            'architecture r of e is\nbegin\n  u0 : entity work.foo port map (a => b);\n'
+            + '  u1 : entity work.foo generic map (G => 1) port map (a => b);\n'
+            + '  u2 : foo port map (a => b);\nend architecture;\n'],
+        ['instance with port map in the first line',
+            'architecture r of e is\nbegin\n  u0 : entity work.foo port map (\n    a => b,\n    c => d\n  );\nend architecture;\n'],
+        ['package with generic', 'package p is generic (type t; G : integer); end package;\n'],
+        ['names with port and generic',
+            'entity e is\n  generic (PORT_W : integer; MY_PORT : integer; generic_a : integer);\n'
+            + '  port (port_a : in std_logic; a_port : in std_logic);\nend entity;\n'],
+    ];
+
+    it.each(code_list)('does not break the code: %s', async (_name, code) => {
+        for (const mode of ['new_line', 'no_new_line', 'none']) {
+            const config: cfg.e_formatter_standalone = {
+                ...cfg.get_default_config().formatter.standalone,
+                new_line_after_port: <cfg.e_formatter_standalone_new_line_after_port>mode,
+                new_line_after_generic: <cfg.e_formatter_standalone_new_line_after_generic>mode
+            };
+            const result = await new Standalone_vhdl().format_from_code(code, config, "");
+
+            expect(result.successful).toBe(true);
+            expect(get_tokens(result.code_formatted)).toEqual(get_tokens(code));
+        }
+    });
 });
