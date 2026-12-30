@@ -36,7 +36,7 @@ export async function createProjectSandpiper(
     }
 
     // Project name
-    const projectName = await utils.get_from_input_box("What is the name of this project?", "Project name");
+    const projectName = await utils.get_project_name("What is the name of this project?", multiProjectManager);
     if (projectName === undefined) {
         return undefined;
     }

@@ -185,6 +185,23 @@ describe('MultiProjectManager', () => {
 
     });
 
+    describe('get_project_name_error', () => {
+        test('should accept a new and valid name', () => {
+            create_project_with_name_and_add('uart');
+            expect(multiProjectManager.get_project_name_error('fsm_example')).toBeUndefined();
+            expect(multiProjectManager.get_project_name_error('a'.repeat(128))).toBeUndefined();
+        });
+
+        test('should explain that the name is already used', () => {
+            create_project_with_name_and_add('fsm_example');
+            expect(multiProjectManager.get_project_name_error('fsm_example')).toContain('already exists');
+        });
+
+        test.each(['', '   ', 'fsm/example', 'a'.repeat(129)])('should reject the name "%s"', name => {
+            expect(multiProjectManager.get_project_name_error(name)).toContain('Use only letters');
+        });
+    });
+
     describe('rename_project', () => {
 
         test('should rename an existing project successfully', () => {
