@@ -20,6 +20,7 @@
 import { Parser_fsm_base } from "../fsm_base_parser";
 import * as Parser from "web-tree-sitter";
 import { getVerilogWasmPath } from "../utils";
+import { parse_code } from "./utils";
 
 export class Paser_fsm_verilog extends Parser_fsm_base {
     private parser: any;
@@ -57,7 +58,7 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
         this.set_symbol(comment_symbol);
         let process;
         try {
-            const tree = this.parser.parse(code);
+            const tree = parse_code(this.parser, code);
             process = this.get_process(tree);
         }
         catch (e) {

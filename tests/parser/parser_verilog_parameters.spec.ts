@@ -31,6 +31,11 @@ async function get_parameters(code: string) {
         [inst.info.name, inst.type, inst.default_value, inst.info.description.trim()]);
 }
 
+async function get_constants(code: string) {
+    const element = await parser.get_all(code, '!');
+    return element.get_constant_array().map((inst: any) => [inst.info.name, inst.type, inst.default_value]);
+}
+
 async function get_port_names(code: string) {
     const element = await parser.get_all(code, '!');
     return element.get_port_array().map((inst: any) => inst.info.name);
@@ -94,5 +99,41 @@ endmodule`;
             ['W', 'int', '3', ''],
         ]);
         expect(await get_port_names(code)).toEqual(['clock', 'o_done']);
+    });
+
+    it('Functions in the value', async () => {
+        const code = `
+module fifo #(
+    parameter DEPTH = 16,
+    parameter BITS = $clog2(DEPTH) + 1, //! Bits
+    parameter OTHER = $clog2((DEPTH + 1) * $bits(DEPTH)), LAST = 3
+) (
+    input [$clog2(DEPTH)-1:0] address,
+    output [$bits(data_t)-1:0] data
+);
+    localparam FIFO_DEPTH_BITS = $clog2(FIFO_QUEUE_DEPTH);
+    localparam CUSTOM = get_depth(DEPTH) * 2;
+    typedef logic [$clog2(DEPTH)-1:0] address_t; //! $clog2(DEPTH) bits
+    reg [$clog2(DEPTH)-1:0] counter;
+endmodule`;
+        expect(await get_parameters(code)).toEqual([
+            ['DEPTH', '', '16', ''],
+            ['BITS', '', '$clog2(DEPTH) + 1', 'Bits'],
+            ['OTHER', '', '$clog2((DEPTH + 1) * $bits(DEPTH))', ''],
+            ['LAST', '', '3', ''],
+        ]);
+        expect(await get_constants(code)).toEqual([
+            ['FIFO_DEPTH_BITS', '', '$clog2(FIFO_QUEUE_DEPTH)'],
+            ['CUSTOM', '', 'get_depth(DEPTH) * 2'],
+        ]);
+
+        const element = await parser.get_all(code, '!');
+        expect(element.get_port_array().map((inst: any) => [inst.info.name, inst.type])).toEqual([
+            ['address', '[$clog2(DEPTH)-1:0]'],
+            ['data', '[$bits(data_t)-1:0]'],
+        ]);
+        expect(element.get_type_array().map((inst: any) => [inst.info.name, inst.type, inst.info.description.trim()]))
+            .toEqual([['address_t', 'logic [$clog2(DEPTH)-1:0]', '$clog2(DEPTH) bits']]);
+        expect(element.get_signal_array().map((inst: any) => inst.type)).toEqual(['reg [$clog2(DEPTH)-1:0]']);
     });
 });

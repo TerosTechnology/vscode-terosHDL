@@ -55,8 +55,64 @@ export function get_item_from_childs(p: any, type: string) {
 }
 
 export function extract_data(node: any, lines: string[]) {
-    return lines[node.startPosition.row].substr(node.startPosition.column,
-        node.endPosition.column - node.startPosition.column);
+    const start = node.startPosition;
+    const end = node.endPosition;
+    if (start.row === end.row) {
+        return lines[start.row].substring(start.column, end.column);
+    }
+    return [
+        lines[start.row].substring(start.column),
+        ...lines.slice(start.row + 1, end.row),
+        lines[end.row].substring(0, end.column)
+    ].join('\n');
+}
+
+// Comments and strings, they are never modified
+const COMMENT_OR_STRING = '\\/\\/[^\\n]*|\\/\\*[^]*?\\*\\/|"(?:\\\\[^]|[^"\\\\])*"';
+// The grammar doesn't support these functions in a constant expression
+const CONSTANT_FUNCTIONS = ['clog2', 'bits', 'size', 'ceil', 'floor', 'pow', 'sqrt', 'ln', 'log10', 'rtoi', 'itor'];
+
+/** Get the position after the bracket that closes the first one */
+function get_closing_position(code: string, position: number): number {
+    const regex = new RegExp(`${COMMENT_OR_STRING}|[()]`, 'g');
+    regex.lastIndex = position;
+    let level = 0;
+    for (let match = regex.exec(code); match !== null; match = regex.exec(code)) {
+        level += match[0] === '(' ? 1 : match[0] === ')' ? -1 : 0;
+        if (level === 0) {
+            return regex.lastIndex;
+        }
+    }
+    return -1;
+}
+
+/** Replace the expressions that the grammar doesn't support with "(0   )". The positions are the same */
+function mask_unsupported_code(code: string): string {
+    const regex = new RegExp(`${COMMENT_OR_STRING}|\\$(?:${CONSTANT_FUNCTIONS.join('|')})\\s*(?=\\()`, 'g');
+    let result = '';
+    let last = 0;
+    for (let match = regex.exec(code); match !== null; match = regex.exec(code)) {
+        if (!match[0].startsWith('$')) {
+            continue;
+        }
+        const end = get_closing_position(code, regex.lastIndex);
+        if (end === -1) {
+            break;
+        }
+        const content = code.substring(match.index + 2, end - 1).replace(/[^\r\n]/g, ' ');
+        result += code.substring(last, match.index) + '(0' + content + ')';
+        last = end;
+        regex.lastIndex = end;
+    }
+    return result + code.substring(last);
+}
+
+/** Parse the code without the unsupported expressions. The text of the nodes is always the original one */
+export function parse_code(parser: any, code: string) {
+    let text = mask_unsupported_code(code);
+    const tree = parser.parse((start: number, _position: any, end?: number) => text.slice(start, end));
+    text = code;
+    return tree;
 }
 
 export function set_description_to_array(arr: any, txt: string, general_comments: any, comment_symbol: string) {
