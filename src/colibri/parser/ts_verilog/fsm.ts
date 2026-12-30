@@ -134,19 +134,13 @@ export class Paser_fsm_verilog extends Parser_fsm_base {
         const procedural_timing_control_statement =
             this.get_item_from_childs(statement_item, 'procedural_timing_control_statement');
         if (procedural_timing_control_statement === undefined) {
-            const seq_block = this.get_item_from_childs(statement_item, 'seq_block');
-            return seq_block;
+            return this.get_item_from_childs(statement_item, 'seq_block') || statement_item;
         }
         const statement_or_null = this.get_item_from_childs(procedural_timing_control_statement, 'statement_or_null');
         const statement_2 = this.get_item_from_childs(statement_or_null, 'statement');
         const statement_item_2 = this.get_item_from_childs(statement_2, 'statement_item');
-        const seq_block = this.get_item_from_childs(statement_item_2, 'seq_block');
-        if (seq_block === undefined) {
-            const cond_statement = this.get_item_from_childs(statement_item_2, 'conditional_statement');
-            return cond_statement;
-        }
-
-        return seq_block;
+        // The begin/end of the process is optional
+        return this.get_item_from_childs(statement_item_2, 'seq_block') || statement_item_2;
     }
 
     get_architecture_body(p: any) {
