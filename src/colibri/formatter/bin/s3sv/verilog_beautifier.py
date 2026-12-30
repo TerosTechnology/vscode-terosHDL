@@ -4,6 +4,12 @@ import string
 import verilogutil
 
 # Helper function
+def compact_spaces(txt) :
+    # Remove the spaces, except in the strings, between two words ("input a") and between two equal operators ("a & &b")
+    return re.sub(r'("(?:\\.|[^"\\])*")|((?<=\w)\s+(?=\w)|(?<=\+)\s+(?=\+)|(?<=-)\s+(?=-)|(?<=&)\s+(?=&)|(?<=\|)\s+(?=\|))|\s+',
+                  lambda m: m.group(1) or (' ' if m.group(2) else ''), txt)
+
+
 def split_on_comma(txt) :
     l = []
     s = ''
@@ -273,9 +279,8 @@ class VerilogBeautifier():
             # Check that a module block get the whole port declaration
             if self.block_state=='module' and w==';':
                 tmp = verilogutil.clean_comment(block+line).strip()
-                m = re.search(r';\s*\(',tmp,flags=re.MULTILINE)
-                m2 = re.search(r'\bimport\b',tmp,flags=re.MULTILINE)
-                mod_import = m2 and not m
+                # The header continues while there are only import declarations after the module name
+                mod_import = re.match(r'module\s+(automatic\s+|static\s+)?\w+(\s+import\b[^;]*;)(\s*import\b[^;]*;)*$',tmp) is not None
             else :
                 mod_import = False
             # Handle the self.block_state and call appropriate alignement function
@@ -284,6 +289,7 @@ class VerilogBeautifier():
                     self.block_state = 'decl'
                     # print('Setting Block state to decl on line "{0}"'.format(line))
                 elif self.block_state in ['module','instance','text','package','decl'] or (self.block_state in ['struct','struct_assign','enum'] and self.state!='{'):
+                    block_orig = block if self.block_state=='decl' and not self.settings['reindentOnly'] else block+line
                     if self.block_state=='module':
                         block_tmp = self.alignModulePort(block+line,ilvl-1)
                         line = ''
@@ -310,6 +316,8 @@ class VerilogBeautifier():
                         line = ''
                     if not block_tmp:
                         print('[Beautify: ERROR] Unable to extract a {0} from "{1}"'.format(self.block_state,block))
+                        # Keep the original code
+                        block = block_orig
                     else:
                         block = block_tmp
                     self.block_state = ''
@@ -742,7 +750,7 @@ class VerilogBeautifier():
             if ',' in s:
                 s = x[6]
             port_l.append(s)
-        max_port_len=max([len(x) for x in port_l])
+        max_port_len=max([len(x) for x in port_l], default=0)
         len_sign = 0
         len_type = 0
         len_type_user = 0
@@ -971,11 +979,11 @@ class VerilogBeautifier():
         #Add parameter binding : if already on one line simply remove extra space, otherwise apply standard alignement
         if m.group('params'):
             txt_new += ' #('
-            if ('\n' in m.group('params').strip()) or not self.settings['paramOneLine']:
+            if ('\n' in m.group('params').strip()) or '//' in m.group('params') or not self.settings['paramOneLine']:
                 txt_new += '\n'+self.alignInstanceBinding(m.group('params'),ilvl+1)+self.indent*(ilvl)
             else :
                 p = m.group('params').strip()
-                p = re.sub(r'\s+','',p)
+                p = compact_spaces(p)
                 p = re.sub(r'\),',r'), ',p)
                 txt_new += p
             txt_new += ')'
@@ -983,15 +991,17 @@ class VerilogBeautifier():
         txt_new += ' ' + m.group('mname') + ' ('
         # Add ports binding
         if m.group('ports'):
+            # a line comment needs the end of line: the bindings can not be on one line
+            multi_line = '\n' in m.group('ports').strip() or '//' in m.group('ports')
             # if port binding starts with a .* let it on the same line
-            if not m.group('ports').startswith('.*') and '\n' in m.group('ports').rstrip():
+            if not m.group('ports').startswith('.*') and multi_line:
                 txt_new += '\n'
-            if '\n' in m.group('ports').strip() :
+            if multi_line :
                 txt_new += self.alignInstanceBinding(m.group('ports'),ilvl+1)
                 txt_new += self.indent*(ilvl)
             else:
                 p = m.group('ports').strip()
-                p = re.sub(r'\s+','',p)
+                p = compact_spaces(p)
                 p = re.sub(r'\),',r'), ',p)
                 txt_new += p
         txt_new += ');'
