@@ -176,8 +176,10 @@ export class Creator extends Section_creator_interface {
                     "$cholosimeone$" + i, '\n\n' + img + '\n\n');
             }
             else {
+                // A big waveform has its own scroll bar
+                const svg = this.limit_wavedrom_style(wavedrom_description.wavedrom[i]);
                 wavedrom_description_norm = wavedrom_description_norm.replace(
-                    "$cholosimeone$" + i, '\n\n' + this.limit_wavedrom_style(wavedrom_description.wavedrom[i]) + '\n\n');
+                    "$cholosimeone$" + i, `\n\n<span style="display:block;overflow-x:auto">${svg}</span>\n\n`);
             }
         }
         return wavedrom_description_norm;
