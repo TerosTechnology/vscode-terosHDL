@@ -337,7 +337,7 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
         let transitions: any = [];
         const cursor = p.walk();
         let else_conditions = '';
-        const case_switch = this.get_item_from_childs(cursor.currentNode(), 'simple_name').text;
+        const case_switch = this.get_state_variable_name(p);
         cursor.gotoFirstChild();
         do {
             if (cursor.nodeType === 'case_statement_alternative') {
@@ -345,7 +345,7 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
                 const choice_txt = choice.text;
                 let if_condition = `${case_switch} = ${choice_txt}`;
                 if (choice_txt.toLocaleLowerCase() === 'others') {
-                    if_condition = else_conditions;
+                    if_condition = else_conditions.trimEnd();
                 } else if (if_condition !== undefined) {
                     else_conditions += `not (${if_condition})\n`;
                 }
@@ -686,18 +686,10 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
 
 
     get_state_variable_name(p: any) {
-        let state_variable_name = undefined;
-        const cursor = p.walk();
-        cursor.gotoFirstChild();
-        do {
-            if (cursor.nodeType === 'simple_name' || cursor.nodeType === 'expression') {
-                state_variable_name = cursor.nodeText;
-            } else if (cursor.nodeType === 'parenthesized_expression') {
-                state_variable_name = cursor.nodeText.replace('(', '').replace(')', '');
-            }
-        }
-        while (cursor.gotoNextSibling() !== false);
-        return state_variable_name;
+        const expression = this.get_item_from_childs(p, 'expression') || this.get_item_from_childs(p, 'simple_name')
+            || this.get_item_from_childs(p, 'parenthesized_expression');
+        // case (state) is
+        return expression?.text.replace(/^\(\s*([\w.]+)\s*\)$/, '$1');
     }
 
     get_case_process(p: any) {
