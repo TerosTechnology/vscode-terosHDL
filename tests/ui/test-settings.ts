@@ -45,12 +45,10 @@ describe("TerosHDL Global Settings", () => {
     }
   }
 
+  // Everything is read at once because the page can be reloaded in the meantime
   async function getRows(view: WebView): Promise<string[][]> {
-    const rows = await view.findWebElements(By.css(`#${TABLE} tbody tr`));
-    return Promise.all(rows.map(async (row) => {
-      const inputs = await row.findElements(By.css("input"));
-      return Promise.all(inputs.map((input) => input.getAttribute("value")));
-    }));
+    return view.getDriver().executeScript(`return Array.from(document.querySelectorAll("#${TABLE} tbody tr"))
+      .map((row) => Array.from(row.querySelectorAll("input")).map((input) => input.value));`);
   }
 
   async function waitForRows(view: WebView, expected: string[][]): Promise<void> {
@@ -58,8 +56,25 @@ describe("TerosHDL Global Settings", () => {
       15000, `The table does not have the rows ${JSON.stringify(expected)}`);
   }
 
-  async function clickApply(view: WebView): Promise<void> {
-    await (await view.findWebElement(By.css('button[onclick="send_config(event)"]'))).click();
+  async function addRow(view: WebView): Promise<void> {
+    await (await view.findWebElement(By.css(`button[onclick="add_table_row('${TABLE}')"]`))).click();
+  }
+
+  async function removeAllRows(view: WebView): Promise<void> {
+    for (let rows = (await getRows(view)).length; rows > 0; rows--) {
+      await (await view.findWebElement(By.css(`#${TABLE} .setting-table-remove-button`))).click();
+    }
+    await waitForRows(view, []);
+  }
+
+  // The empty rows are not saved, so when the new one disappears the settings are already saved
+  async function applyAndWait(view: WebView, expected: string[][]): Promise<void> {
+    await addRow(view);
+    await waitForRows(view, [...expected, ["", ""]]);
+    // Clicked from the page because the notifications of VSCode can be over the button
+    await view.getDriver().executeScript("arguments[0].click()",
+      await view.findWebElement(By.css('button[onclick="send_config(event)"]')));
+    await waitForRows(view, expected);
   }
 
   it("adds, saves and removes the external libraries", async function () {
@@ -68,25 +83,21 @@ describe("TerosHDL Global Settings", () => {
     const library = ["UNISIM", `/opt/<b>it's "x"</b>/*.vhd`];
 
     await inLibrariesTable(async (view) => {
-      await waitForRows(view, []);
-      const addButton = await view.findWebElement(By.css(`button[onclick="add_table_row('${TABLE}')"]`));
-      await addButton.click();
-      await addButton.click();
+      // A previous try of the test can leave some rows
+      await removeAllRows(view);
+      await addRow(view);
       const inputs = await view.findWebElements(By.css(`#${TABLE} tbody tr:first-child input`));
       await inputs[0].sendKeys(library[0]);
       await inputs[1].sendKeys(library[1]);
-      await clickApply(view);
-      // The page is loaded again with the saved settings, without the empty row
-      await waitForRows(view, [library]);
+      await applyAndWait(view, [library]);
     });
 
     await new EditorView().closeAllEditors();
 
     await inLibrariesTable(async (view) => {
       await waitForRows(view, [library]);
-      await (await view.findWebElement(By.css(`#${TABLE} .setting-table-remove-button`))).click();
-      await waitForRows(view, []);
-      await clickApply(view);
+      await removeAllRows(view);
+      await applyAndWait(view, []);
     });
 
     await new EditorView().closeAllEditors();
