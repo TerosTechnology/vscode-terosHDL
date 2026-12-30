@@ -22,6 +22,7 @@ import { get_python_path, check_python_package } from 'colibri/process/python';
 import { checkBinary } from 'colibri/toolChecker/utils';
 
 const HELP = 'https://terostechnology.github.io/terosHDLdoc/docs/category/installation-checklist';
+const MAKE_HELP = 'https://terostechnology.github.io/terosHDLdoc/docs/installation_checklist/installation#4-make';
 
 export async function checkGeneralConfig(currentConfig: e_config): Promise<string> {
     const installationPath = currentConfig.general.general.makepath;
@@ -35,8 +36,11 @@ export async function checkGeneralConfig(currentConfig: e_config): Promise<strin
     msg += `${INTROICON} Checking make. This tool is used to run some external tools. Current configured installation path: "${installationPath}"\n`;
     const result = await checkBinary('make', installationPath, 'make', ['--version']);
     msg = appendMsg(result, msg, 'make');
+    if (!result.successfulConfig) {
+        msg += `  How to install and configure make: ${MAKE_HELP}\n`;
+        isOk = false;
+    }
     msg += '\n\n';
-    isOk = !result.successfulConfig ? false : isOk;
 
     // Python
     const pythonInstallationPath = currentConfig.general.general.pypath;
@@ -51,7 +55,7 @@ export async function checkGeneralConfig(currentConfig: e_config): Promise<strin
     } else {
         msg += `${BADICON} Python installation path is not correctly configured. Python binary was not found in the system path or in the configured path. Check the documentation.\n`;
     }
-    isOk = pythonFound;
+    isOk = isOk && pythonFound;
     msg += '\n\n';
 
     // Python packages
