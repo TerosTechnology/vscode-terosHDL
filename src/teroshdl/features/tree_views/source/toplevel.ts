@@ -22,12 +22,17 @@ import { e_project_type } from 'colibri/project_manager/common';
 import { Project_manager } from 'colibri/project_manager/project_manager';
 import { check_if_hdl_file } from 'colibri/utils/hdl_utils';
 
-function getHdlSources(prj: Project_manager): string[] {
-    const sources = prj.get_file().map(file => file.name).filter(name => check_if_hdl_file(name));
-    return [...new Set(sources)];
-}
-
-async function pickSource(sources: string[]): Promise<string | undefined> {
+/**
+ * Ask the user for one of the HDL sources of the project.
+ * @param prj Project.
+ * @returns Path of the source or undefined if the user doesn't choose one.
+**/
+export async function pickToplevel(prj: Project_manager): Promise<string | undefined> {
+    const sources = getHdlSources(prj);
+    if (sources.length === 0) {
+        vscode.window.showWarningMessage(`Project ${prj.get_name()} has no HDL files. Add them first.`);
+        return undefined;
+    }
     const items = sources.map(source => ({
         label: path_lib.basename(source),
         description: path_lib.dirname(source),
@@ -38,6 +43,11 @@ async function pickSource(sources: string[]): Promise<string | undefined> {
         matchOnDescription: true
     });
     return item?.source;
+}
+
+function getHdlSources(prj: Project_manager): string[] {
+    const sources = prj.get_file().map(file => file.name).filter(name => check_if_hdl_file(name));
+    return [...new Set(sources)];
 }
 
 /**
@@ -64,8 +74,7 @@ export async function suggestToplevel(prj: Project_manager): Promise<void> {
         return;
     }
 
-    // Read the sources again, they can change while the message is open
-    const source = isOnlyOne ? sources[0] : await pickSource(getHdlSources(prj));
+    const source = isOnlyOne ? sources[0] : await pickToplevel(prj);
     if (source !== undefined) {
         await prj.add_toplevel_path(source);
     }
