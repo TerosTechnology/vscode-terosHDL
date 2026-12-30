@@ -121,8 +121,8 @@ export class Documenter extends section_creator.Creator {
             return result;
         }
 
-        // Get the entity name
-        const name_entity = hdl_element.name;
+        // Get the entity name. It can be empty (SystemVerilog interfaces)
+        const name_entity = hdl_element.name || 'TerosHDL';
 
         ////////////////////////////////////////////////////////////////////////
         // HTML preparation
@@ -130,7 +130,7 @@ export class Documenter extends section_creator.Creator {
         let html_style = '';
         if (save) {
             html_style = `<div id="teroshdl" class='templateTerosHDL'>\n`;
-            // Inser the entity name inside the title tag
+            // Insert the entity name inside the title tag
             html_style =
                 css_const_style.html_style_save +
                 name_entity +   // entity name
@@ -141,7 +141,7 @@ export class Documenter extends section_creator.Creator {
             // eslint-disable-next-line max-len
             html_style = `<div id="teroshdl" class='templateTerosHDL' style="overflow-y:auto;height:100%;width:100%">\n`;
             html_style = '';
-            // Inser the entity name inside the title tag
+            // Insert the entity name inside the title tag
             html_style =
                 css_const_style.html_style_preview +
                 name_entity +   // entity name
