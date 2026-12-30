@@ -180,7 +180,9 @@ export function SetNewLinesAfterSymbols(text: string, newLineSettings: NewLineSe
             let rexString = "";
             if (upper === 'PORT' || upper === 'GENERIC'){
                 //Fix unwanted match when generic and/or port names contain "generic" or "port" keywords.
-                rexString = "[^A-Za-z0-9_](" + upper + ")[^A-Za-z0-9_][ ]?([^ \r\n@])";
+                //The character before the keyword is kept, "IS PORT" must not be "ISPORT".
+                //PORT MAP and GENERIC MAP are not split.
+                rexString = "([^A-Za-z0-9_]" + upper + ")(?! MAP\\b)[^A-Za-z0-9_][ ]?([^ \r\n@])";
             }else{
                 rexString = "(" + upper + ")[ ]?([^ \r\n@])";
             }
@@ -192,9 +194,6 @@ export function SetNewLinesAfterSymbols(text: string, newLineSettings: NewLineSe
                 regex = new RegExp(rexString, "g");
             }
             text = text.replace(regex, '$1\r\n$2');
-            if (upper == "PORT") {
-                text = text.replace(/\bPORT\b\s+MAP/, "PORT MAP");
-            }
         });
     }
     if (newLineSettings.noNewLineAfter != null) {
