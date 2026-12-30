@@ -107,4 +107,17 @@ endmodule`, LANGUAGE.SYSTEMVERILOG, HTML);
         expect(document).toContain('It uses <code>code</code> and `MACRO here');
         expect(document).toContain('<code>block</code>');
     });
+
+    it('The style of a waveform does not change the other diagrams', async () => {
+        const document = await get_document(`
+--! { signal: [{ name: "Alfa", wave: "01.zx" }] }
+entity e is port (a : in bit); end entity;`, LANGUAGE.VHDL, HTML);
+        const styles = document.match(/<style[^>]*>[^<]*/g) as string[];
+        expect(styles).toHaveLength(1);
+        expect(styles[0]).toMatch(/>\.WaveDrom text\{font-size:11pt/);
+        expect(styles[0]).not.toMatch(/[>}]text\{/);
+        expect(document).toMatch(/<svg [^>]*class="WaveDrom"/);
+        // The elements inside <use> are not descendants of the svg, the class can't have a prefix
+        expect(styles[0]).toContain('}.s1{');
+    });
 });
