@@ -169,8 +169,7 @@
 	"Constant": {
 		"prefix": "constant",
 		"body": [
-			"--! ${1:Comment}",
-			"constant ${2:<name>} : ${3:<type>} := ${4:<default_value>};",
+			"constant ${1:<name>} : ${2:<type>} := ${3:<default_value>};",
 			"$0"
 		],
 		"description": "constant declaration"
@@ -178,8 +177,7 @@
 	"Signal": {
 		"prefix": "signal",
 		"body": [
-			"--! ${1:Comment}",
-			"signal ${2:<name>} : ${3:<type>};",
+			"signal ${1:<name>} : ${2:<type>} := ${3:<default_value>};",
 			"$0"
 		],
 		"description": "signal declaration"
@@ -188,19 +186,10 @@
 		"prefix": "counterinteger",
 		"body": [
 			"--! ${1:Comment}",
-			"signal ${2:<name>} : integer range 0 to ${3:<type>};",
+			"signal ${2:<name>} : integer range 0 to ${3:<max_value>};",
 			"$0"
 		],
-		"description": "counter declaration"
-	},
-	"Signal previous value": {
-		"prefix": "signalvalue",
-		"body": [
-			"--! ${1:Comment}",
-			"signal ${2:<name>} : ${3:<type>} := ${4:<default_value>};",
-			"$0"
-		],
-		"description": "signal declaration with previous value"
+		"description": "integer counter declaration"
 	},
 	"Configuration": {
 		"prefix": "configuration",
@@ -467,7 +456,7 @@
 	},
 	"Others": {
 		"prefix": ["others"],
-		"body": [ "(others=>${1:<value>})${2| ,;|}$0" ],
+		"body": [ "(others => ${1:<value>})${2| ,;|}$0" ],
 		"description": "others declaration"
 	},
 	"Package": {
@@ -527,7 +516,7 @@
 	"Process Asynchronous": {
 		"prefix": ["aproc", "processasync"],
 		"body": [
-			"\r--! ${1:Comment}",
+			"--! ${1:Comment}",
 			"${2:PROCESS_NAME} : process (${3:clk}, ${4:reset})",
 			"begin",
 			"\tif $4 = ${5|'1','0'|} then",
@@ -542,7 +531,7 @@
 	"Process Synchronous": {
 		"prefix": ["sproc", "processsync"],
 		"body": [
-			"\r--! ${1:Comment}",
+			"--! ${1:Comment}",
 			"${2:PROCESS_NAME} : process (${3:clk})",
 			"begin",
 			"\tif ${4|rising_edge,falling_edge|}($3) then",
@@ -559,7 +548,7 @@
 	"Process Clocked": {
 		"prefix": ["cproc", "processclk"],
 		"body": [
-			"\r--! ${1:Comment}",
+			"--! ${1:Comment}",
 			"${2:PROCESS_NAME} : process (${3:clk})",
 			"begin",
 			"\tif ${4|rising_edge,falling_edge|}($3) then",
@@ -572,7 +561,7 @@
 	"Process Combinatorial": {
 		"prefix": "process",
 		"body": [
-			"\r--! ${1:Comment}",
+			"--! ${1:Comment}",
 			"${2:PROCESS_NAME} : process (${3:all})",
 			"begin",
 			"\t$0",
@@ -583,7 +572,7 @@
 	"Process All": {
 		"prefix": "processall",
 		"body": [
-			"\r--! ${1:Comment}",
+			"--! ${1:Comment}",
 			"${2:PROCESS_NAME} : process (all)",
 			"begin",
 			"\t$0",
@@ -598,7 +587,7 @@
 			"\t$0",
 			"end process;"
 		],
-		"description": "process all block"
+		"description": "testbench process block"
 	},
 	"Record": {
 		"prefix": "typerecord",
@@ -610,8 +599,8 @@
 		"description": "record declaration"
 	},
 	"Signed": {
-		"prefix": "signed",
-		"body": [ "signed($1 ${2|downto,to|} $3)${4| := (others=>'0');,;|}$0" ],
+		"prefix": "sign",
+		"body": [ "signed($1 ${2|downto,to|} $3)${4| := (others => '0');,;|}$0" ],
 		"description": "signed declaration"
 	},
 	"Standard Logic": {
@@ -684,7 +673,7 @@
 	"When Else": {
 		"prefix": "whenelse",
 		"body": [
-			"${1:WHEN_ELSE_NAME} : ${2:<signal>} <= ${3:<value>} when ${4:<conditional>} else ${5:<value>};",
+			"${1:<signal>} <= ${2:<value>} when ${3:<conditional>} else ${4:<value>};",
 			"$0"
 		],
 		"description": "concurrent when else declaration"
