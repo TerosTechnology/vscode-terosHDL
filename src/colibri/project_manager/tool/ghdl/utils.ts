@@ -67,6 +67,34 @@ export function groupFilesByLibrary(
 }
 
 /**
+ * Get the steps to analyze the VHDL files. The compile order is kept, so a library can appear more than once
+ * when its files depend on other libraries.
+ * @param projectDefinition Project definition containing files
+ * @param config GHDL configuration
+ * @returns List of library names and their consecutive files
+ */
+export function getAnalyzeSteps(
+    projectDefinition: t_project_definition,
+    config: e_tools_ghdl
+): Array<[string, string[]]> {
+    const steps: Array<[string, string[]]> = [];
+
+    getVhdlFiles(projectDefinition).forEach((file) => {
+        const library = file.logical_name || config.work_library || 'work';
+        const filePath = getRelativeFilePath(projectDefinition, file.name);
+
+        const lastStep = steps[steps.length - 1];
+        if (lastStep !== undefined && lastStep[0] === library) {
+            lastStep[1].push(filePath);
+        } else {
+            steps.push([library, [filePath]]);
+        }
+    });
+
+    return steps;
+}
+
+/**
  * Get the relative file path for a file from project root
  * @param projectDefinition Project definition
  * @param fileName Full path to the file

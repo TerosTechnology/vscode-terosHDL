@@ -59,6 +59,7 @@ jest.mock('../../../../src/colibri/project_manager/tool/ghdl/utils', () => ({
     getTopLevel: jest.fn(),
     getVhdlFiles: jest.fn(),
     groupFilesByLibrary: jest.fn(),
+    getAnalyzeSteps: jest.fn(),
     getRelativeFilePath: jest.fn()
 }));
 
@@ -181,7 +182,7 @@ describe('GHDL Tasks', () => {
             const mockProcess = {} as any;
 
             (utils.getVhdlFiles as jest.Mock).mockReturnValue(mockVhdlFiles);
-            (utils.groupFilesByLibrary as jest.Mock).mockReturnValue(mockLibraryGroups);
+            (utils.getAnalyzeSteps as jest.Mock).mockReturnValue(mockLibraryGroups);
             (commandBuilder.buildGhdlArgs as jest.Mock).mockReturnValue({ baseArgs: ['--std=08'] });
             (executor.buildChainedCommand as jest.Mock).mockReturnValue('ghdl -a --std=08 --work=work test1.vhd');
             (executor.executeCommand as jest.Mock).mockReturnValue(mockProcess);
@@ -399,7 +400,7 @@ describe('GHDL Tasks', () => {
 
             (utils.getVhdlFiles as jest.Mock).mockReturnValue(mockVhdlFiles);
             (utils.getTopLevel as jest.Mock).mockReturnValue(mockTopLevel);
-            (utils.groupFilesByLibrary as jest.Mock).mockReturnValue(mockLibraryGroups);
+            (utils.getAnalyzeSteps as jest.Mock).mockReturnValue(mockLibraryGroups);
             (commandBuilder.buildGhdlArgs as jest.Mock).mockReturnValue({ 
                 baseArgs: ['--std=08'], 
                 runArgs: ['--stop-time=1us'] 

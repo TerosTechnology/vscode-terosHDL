@@ -3,7 +3,7 @@ import { ChildProcess } from 'child_process';
 import { t_project_definition } from 'colibri/project_manager/project_definition';
 import { buildGhdlArgs } from './commandBuilder';
 import { executeGhdlCommand, executeCommand, buildChainedCommand, getBinary, quoteArgs } from './executor';
-import { getTopLevel, getVhdlFiles, groupFilesByLibrary, getRelativeFilePath } from './utils';
+import { getTopLevel, getVhdlFiles, groupFilesByLibrary, getAnalyzeSteps, getRelativeFilePath } from './utils';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -47,12 +47,12 @@ export function runGhdlAnalyze(
     }
 
     // Group files by logical library
-    const libraryGroups = groupFilesByLibrary(projectDefinition, config);
+    const analyzeSteps = getAnalyzeSteps(projectDefinition, config);
 
     // Build command chain for each library
     const commandSpecs: Array<{ command: string; args: string[] }> = [];
     
-    for (const [library, filePaths] of libraryGroups) {
+    for (const [library, filePaths] of analyzeSteps) {
         // Build base arguments from configuration
         const { baseArgs } = buildGhdlArgs(config, 'analyze');
         const args = [...baseArgs, `--work=${library}`, ...filePaths];
@@ -252,12 +252,12 @@ export function runGhdlAll(
     }
 
     // Group files by logical library
-    const libraryGroups = groupFilesByLibrary(projectDefinition, config);
+    const analyzeSteps = getAnalyzeSteps(projectDefinition, config);
 
     // Build analyze commands for each library
     const analyzeCommandSpecs: Array<{ command: string; args: string[] }> = [];
     
-    for (const [library, filePaths] of libraryGroups) {
+    for (const [library, filePaths] of analyzeSteps) {
         const { baseArgs } = buildGhdlArgs(config, 'analyze');
         const args = [...baseArgs, `--work=${library}`, ...filePaths];
         analyzeCommandSpecs.push({ command: '-a', args });
