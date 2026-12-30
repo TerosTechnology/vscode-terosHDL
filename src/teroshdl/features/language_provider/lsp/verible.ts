@@ -21,6 +21,7 @@ import {
     RevealOutputChannelOn,
     State
 } from 'vscode-languageclient/node';
+import { findServer } from './server_check';
 
 const isWindows = process.platform === 'win32';
 const languageServerBinaryName = 'verible-verilog-ls';
@@ -63,38 +64,23 @@ export class Verilbe_lsp {
         const languageServerDir = this.context.asAbsolutePath(path.join('server', 'verible'));
         const current_language_server_version = this.embeddedVersion(languageServerDir);
 
-        const bundledPath = path.join(
+        const bundledPath = this.context.asAbsolutePath(path.join(
             'server',
             'verible',
             current_language_server_version,
             languageServerBinaryName + (isWindows ? '.exe' : '')
-        );
-        // Store the resolved absolute path so getServerOptionsEmbedded can use it directly
-        languageServer = this.context.asAbsolutePath(bundledPath);
+        ));
 
-        let is_alive = await this.check_run(languageServer);
-        if (is_alive === false) {
-            // Bundled binary failed (e.g. wrong platform); try system-installed verible
-            const systemPaths = [
-                '/opt/homebrew/bin/verible-verilog-ls',
-                '/usr/local/bin/verible-verilog-ls',
-                'verible-verilog-ls',
-            ];
-            for (const sysPath of systemPaths) {
-                is_alive = await this.check_run(sysPath);
-                if (is_alive) {
-                    languageServer = sysPath;
-                    break;
-                }
-            }
-        }
-        if (is_alive === false) {
+        const serverPath = await findServer(bundledPath, languageServerBinaryName,
+            (binPath) => this.check_run(binPath));
+        if (serverPath === undefined) {
             return false;
         }
+        languageServer = serverPath;
 
         // Get language server configuration and command to start server
         let serverOptions: ServerOptions;
-        serverOptions = this.getServerOptionsEmbedded(this.context);
+        serverOptions = this.getServerOptionsEmbedded();
 
         // Options to control the language client
         let clientOptions: LanguageClientOptions = {
@@ -112,13 +98,13 @@ export class Verilbe_lsp {
         return true;
     }
 
-    async check_run(binPath: string) {
+    async check_run(binPath: string): Promise<boolean> {
         let command = binPath + ' --version';
         // eslint-disable-next-line no-console
         console.log(`[colibri][info] Linting with command: ${command}`);
-        const exec = require('child_process').exec;
+        const execFile = require('child_process').execFile;
         return new Promise((resolve) => {
-            exec(command, (err, stdout: string, stderr: string) => {
+            execFile(binPath, ['--version'], (err, stdout: string, stderr: string) => {
                 if (stderr !== '') {
                     console.log(`[verible][info] ${stderr}`);
                 }
@@ -149,7 +135,7 @@ export class Verilbe_lsp {
         }
     }
 
-    getServerOptionsEmbedded(_context: ExtensionContext) {
+    getServerOptionsEmbedded() {
         const args = ["--file_list_path", this.fileListPath, '--ruleset=none'];
 
         let serverOptions: ServerOptions = {
