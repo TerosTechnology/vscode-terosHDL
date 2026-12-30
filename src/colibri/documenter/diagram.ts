@@ -34,13 +34,13 @@ export type Diagram_options = {
 
 /**
  * This function generates the image of the ports and generics
- * 
+ *
  * @param structure Structure with the HDL code
  * @param opt Option to select the black and white image
  *      - True: black and white image
  *      - False: colored image
  * @returns string with the generated svg image
- * 
+ *
  * @note Inout ports are drawing as an output ports
  */
 export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagram_options): string {
@@ -79,13 +79,15 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
     const TEXT_SPACE_PIN = TEXT_SPACE / 3;
     const SEPARATOR = 10;
     const BOX_WIDTH = 2;
-    const CORNER_RADIUS = 12;
+    const CORNER_RADIUS = 5;
+    // Space between the generics box and the ports box
+    const PORT_BOX_OFFSET = 5;
 
     // Constant with the field value
     const NAME_FIELD = 0;
     const TYPE_FIELD = 1;
 
-    
+
     // Black and white image
     if (opt.blackandwhite) {
         border = 'black';
@@ -119,18 +121,6 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
     let max_leght_text_x = 0;
     let max_lenght_text_out_type = 0;
 
-
-    //  parameters to draw an arrow
-    // const arrow = canvas.marker(10, 10, function (add) {
-    //     add.path('M 0 0 L 4 2 L 0 4 z')
-    //         .fill('black');
-    // }).attr({
-    //     orient: 'auto-start-reverse'
-    // });
-
-
-
-
     // generic square and text
     high = SIZE * generics[NAME_FIELD].length;
     total_high = high + OFFSET / 2;
@@ -148,7 +138,7 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
             // This offset the box 1 px to improve the represention, because
             // drawing losses 1 px in the resolution in a line of 2 px in the top part
             // of the image
-            .move(locx, locy + 1)   
+            .move(locx, locy + 1)
             .radius(CORNER_RADIUS);
 
         // write generics text
@@ -188,8 +178,6 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
         }
     }
 
-
-
     // ports square
     locy = high + OFFSET / 2 + SEPARATOR;
     high = SIZE * Math.max(in_ports[NAME_FIELD].length, out_ports[NAME_FIELD].length);
@@ -206,7 +194,7 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
                 color: border,
                 width: BOX_WIDTH
             })
-            .move(locx, locy + 5)
+            .move(locx, locy + PORT_BOX_OFFSET)
             .radius(CORNER_RADIUS);
 
 
@@ -215,7 +203,7 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
 
             //write ports
             for (let i = 0; i < in_ports[NAME_FIELD].length; i++) {
-                locy = SIZE * generics[NAME_FIELD].length + OFFSET + SIZE * i + SEPARATOR;
+                locy = SIZE * generics[NAME_FIELD].length + OFFSET + SIZE * i + SEPARATOR + PORT_BOX_OFFSET;
 
                 // Draw the type ports (outside the square)
                 let textleft = canvas
@@ -240,40 +228,39 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
 
             }
         }
+    }
+
+    max_x = width;
+    max_lenght_text_out_type = Math.max(max_leght_text_x + OFFSET, OFFSET);
+
+    // If there are output ports, draw the ports
+    if (out_ports[NAME_FIELD].length > 0) {
+        max_x = 0;
+        max_lenght_text_out_type = 0;
+        for (let i = 0; i < out_ports[NAME_FIELD].length; i++) {
+            locy = SIZE * generics[NAME_FIELD].length + OFFSET + SIZE * i + SEPARATOR + PORT_BOX_OFFSET;
+
+            // Draw the type ports (outside the square)
+            let textright = canvas
+                .text(out_ports[TYPE_FIELD][i])
+                .move(locx + width + TEXT_SPACE + TEXT_SPACE_PIN, locy - TEXT_OFFSET)
+                .font({ family: FONT, size: SIZE, anchor: 'start' });
+
+            // Draw the name port (inside the square)
+            textright = canvas
+                .text(out_ports[NAME_FIELD][i])
+                .move(locx + width - TEXT_SPACE, locy - TEXT_OFFSET)
+                .font({ family: FONT, size: SIZE, anchor: 'end' });
 
 
-        max_x = width;
-        max_lenght_text_out_type = Math.max(max_leght_text_x + OFFSET, OFFSET);
-
-        // If there are output ports, draw the ports
-        if (out_ports[NAME_FIELD].length > 0) {
-            max_x = 0;
-            max_lenght_text_out_type = 0;
-            for (let i = 0; i < out_ports[NAME_FIELD].length; i++) {
-                locy = SIZE * generics[NAME_FIELD].length + OFFSET + SIZE * i + SEPARATOR;
-
-                // Draw the type ports (outside the square)
-                let textright = canvas
-                    .text(out_ports[TYPE_FIELD][i])
-                    .move(locx + width + TEXT_SPACE + TEXT_SPACE_PIN, locy - TEXT_OFFSET)
-                    .font({ family: FONT, size: SIZE, anchor: 'start' });
-
-                // Draw the name port (inside the square)
-                textright = canvas
-                    .text(out_ports[NAME_FIELD][i])
-                    .move(locx + width - TEXT_SPACE, locy - TEXT_OFFSET)
-                    .font({ family: FONT, size: SIZE, anchor: 'end' });
+            const max_local = out_ports[TYPE_FIELD][i].length;
+            max_lenght_text_out_type = Math.max(max_lenght_text_out_type, max_local);
+            max_x = Math.max(max_x, textright['node'].getAttribute('x'));
 
 
-                const max_local = out_ports[TYPE_FIELD][i].length;
-                max_lenght_text_out_type = Math.max(max_lenght_text_out_type, max_local);
-                max_x = Math.max(max_x, textright['node'].getAttribute('x'));
+            // Draw the line of the output ports
+            draw_line(canvas, locx + width, TEXT_SPACE, locy, SIZE, "output");
 
-
-                // Draw the line of the output ports
-                draw_line(canvas, locx + width, TEXT_SPACE, locy, SIZE, "output");
-
-            }
         }
     }
 
@@ -292,7 +279,7 @@ export function diagram_generator(structure: common_hdl.Hdl_element, opt: Diagra
 
 /**
  * This function draws the lines for the generics, input, output ports.
- * 
+ *
  * @param canvas Canvas to draw the arrow
  * @param locx position in X axis
  * @param text_space text space
@@ -325,25 +312,10 @@ function draw_line(canvas, locx, text_space, locy, size, type) {
 
 }
 
-// function draw_arrow(canvas, locx, text_space, locy, size, type, arrow) {
-// const arrow_line =  draw_line(canvas, locx, text_space, locy, size, arrow, "output");
-
-// arrow.ref(3, 2);
-
-// if (type === "input") {
-
-//     arrow_line.marker('end', arrow);
-// } else if (type === "output") {
-
-//     arrow_line.marker('start', arrow);
-// }
-// }
-
-
 /**
  * This function replaces the character '`' for '\`'
- * 
- * @param input string to normalize the 
+ *
+ * @param input string to normalize the
  * @returns normalized string
  */
 function nomalize_str(input: string): string {
@@ -353,7 +325,7 @@ function nomalize_str(input: string): string {
 
 /**
  * This function returns the generics of the code.
- * 
+ *
  * @param structure Structure with the HDL code
  * @param generic_name_field Field number with the name
  * @param generic_type_field Field number with the type
@@ -379,7 +351,7 @@ function get_generics(structure: common_hdl.Hdl_element, generic_name_field: num
 
 /**
  * This function return the ports of the code.
- * 
+ *
  * @param structure Structure with the HDL code
  * @returns String with the ports and virtual_bus port
  */
@@ -485,7 +457,7 @@ function get_ports_out(structure: common_hdl.Hdl_element,
 
 /**
  * This function returns the max value of the desired field.
- * 
+ *
  * @param generics String of the generics
  * @param in_ports String of the input ports
  * @param output_ports Strign of the output ports
