@@ -126,6 +126,18 @@ describe('Files view', () => {
             expect(project.get_toplevel_path()).toEqual([]);
         });
 
+        it('can be selected without using the tree', async () => {
+            await addFiles('/tmp/uart_rx.vhd', '/tmp/uart_tx.vhd');
+            pick('uart_rx.vhd');
+            await view.select_top();
+            expect(project.get_toplevel_path()).toEqual(['/tmp/uart_rx.vhd']);
+        });
+
+        it('warns if there are no files to select', async () => {
+            await view.select_top();
+            expect(showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('has no HDL files'));
+        });
+
         it('does not ask again if there is a top level', async () => {
             await project.add_toplevel_path('/tmp/top.vhd');
             await addFiles('/tmp/fsm_1.vhd');

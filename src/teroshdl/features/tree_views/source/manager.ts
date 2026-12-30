@@ -27,7 +27,7 @@ import { BaseView } from '../baseView';
 import { e_viewType } from '../common';
 import { SourcetDecorator } from './element';
 import { SourceDragAndDropController } from './dragAndDropController';
-import { suggestToplevel } from './toplevel';
+import { pickToplevel, suggestToplevel } from './toplevel';
 import { e_project_type, e_source_type } from 'colibri/project_manager/common';
 import { getQsysPath } from 'colibri/project_manager/tool/quartus/utils';
 import { Project_manager } from 'colibri/project_manager/project_manager';
@@ -212,7 +212,7 @@ export class Source_manager extends BaseView {
             return this.project_manager.get_selected_project();
         } catch (error) {
             if (this.project_manager.get_projects().length > 0) {
-                vscode.window.showWarningMessage('Select a project in the Projects view before adding files.');
+                vscode.window.showWarningMessage('Select a project in the Projects view first.');
             } else {
                 this.suggestAddProject();
             }
@@ -223,7 +223,7 @@ export class Source_manager extends BaseView {
     private async suggestAddProject() {
         const ADD_PROJECT = 'Add project';
         const answer = await vscode.window.showWarningMessage(
-            'You need a project before adding files.', ADD_PROJECT
+            'You need to add a project first.', ADD_PROJECT
         );
         if (answer === ADD_PROJECT) {
             await vscode.commands.executeCommand('teroshdl.view.project.add');
@@ -324,11 +324,19 @@ export class Source_manager extends BaseView {
         }
     }
 
-    async select_top(item: element.Source_tree_element) {
+    async select_top(item?: element.Source_tree_element) {
+        const prj = this.getSelectedProject();
+        if (prj === undefined) {
+            return;
+        }
         try {
-            const prj = this.project_manager.get_selected_project();
+            // There is no item when the command is not executed from the tree
+            const source = item?.get_name() ?? await pickToplevel(prj);
+            if (source === undefined) {
+                return;
+            }
             if (prj.getProjectType() !== e_project_type.QUARTUS) {
-                await prj.add_toplevel_path(item.get_name());
+                await prj.add_toplevel_path(source);
                 return;
             }
 
@@ -341,10 +349,10 @@ export class Source_manager extends BaseView {
             });
             if (picker_value !== undefined) {
                 if (picker_value === project_examples_types[0]) {
-                    const result = await prj.add_toplevel_path(item.get_name());
+                    const result = await prj.add_toplevel_path(source);
                     this.showTopLevelMessage(result.successful, true);
                 } else if (picker_value === project_examples_types[1]) {
-                    const result = await prj.setTestbench(item.get_name());
+                    const result = await prj.setTestbench(source);
                     this.showTopLevelMessage(result.successful, false);
                 }
             }
