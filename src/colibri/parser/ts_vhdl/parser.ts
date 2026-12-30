@@ -300,17 +300,15 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
 
         const cursor = top_declaration.declaration.walk();
         let comments = top_declaration.comment_init;
+        // The comment of the last declaration is out of the declarative part
+        const end_comments = top_declaration.end_comments;
 
         cursor.gotoFirstChild();
         do {
             if (cursor.nodeType === 'full_type_declaration') {
                 const elements: common_hdl.Type_hdl[] = elements_hdl.get_full_type_declaration(cursor.currentNode());
                 for (let i = 0; i < elements.length; ++i) {
-                    elements[i].info.description = comments;
-                    if (top_declaration.comment_end_line === elements[0].info.position.line 
-                        && top_declaration.comment_end !== ""){
-                            elements[i].info.description = top_declaration.comment_end;
-                    }
+                    elements[i].info.description = end_comments[elements[i].info.position.line] || comments;
                     types_array.push(elements[i]);
                 }
                 comments = '';
@@ -318,11 +316,8 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
             else if (cursor.nodeType === 'signal_declaration') {
                 const elements: common_hdl.Signal_hdl[] = elements_hdl.get_signal_declaration(cursor.currentNode());
                 for (let i = 0; i < elements.length; ++i) {
-                    elements[i].info.description = comments;
-                    if (top_declaration.comment_end_line === elements[0].info.position.line 
-                        && top_declaration.comment_end !== ""){
-                            elements[i].info.description = top_declaration.comment_end;
-                    }                    signals_array.push(elements[i]);
+                    elements[i].info.description = end_comments[elements[i].info.position.line] || comments;
+                    signals_array.push(elements[i]);
                 }
                 comments = '';
             }
@@ -331,22 +326,16 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                 || cursor.nodeType === 'subprogram_declaration' || cursor.nodeType === 'procedure_declaration') {
                 const elements: common_hdl.Function_hdl[] = elements_hdl.get_function_body(cursor.currentNode());
                 for (let i = 0; i < elements.length; ++i) {
-                    elements[i].info.description = comments;
-                    if (top_declaration.comment_end_line === elements[0].info.position.line 
-                        && top_declaration.comment_end !== ""){
-                            elements[i].info.description = top_declaration.comment_end;
-                    }                    functions_array.push(elements[i]);
+                    elements[i].info.description = end_comments[elements[i].info.position.line] || comments;
+                    functions_array.push(elements[i]);
                 }
                 comments = '';
             }
             else if (cursor.nodeType === 'constant_declaration') {
                 const elements: common_hdl.Constant_hdl[] = elements_hdl.get_constant_declaration(cursor.currentNode());
                 for (let i = 0; i < elements.length; ++i) {
-                    elements[i].info.description = comments;
-                    if (top_declaration.comment_end_line === elements[0].info.position.line 
-                        && top_declaration.comment_end !== ""){
-                            elements[i].info.description = top_declaration.comment_end;
-                    }                    constants_array.push(elements[i]);
+                    elements[i].info.description = end_comments[elements[i].info.position.line] || comments;
+                    constants_array.push(elements[i]);
                 }
                 comments = '';
             }
@@ -427,7 +416,7 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
         const tree = this.parse(code);
 
         let comment_init = "";
-        let comment_end_line = 0;
+        const end_comments: { [line: number]: string } = {};
 
         let is_init = true;
 
@@ -454,7 +443,9 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                                 }
                                 else if (cursor.nodeType === 'comment') {
                                     description += this.get_comment(cursor.nodeText);
-                                    comment_end_line = cursor.startPosition.row;
+                                    if (break_p === true) {
+                                        end_comments[cursor.startPosition.row] = this.get_comment(cursor.nodeText);
+                                    }
                                 }
 
                                 if (cursor.nodeType !== 'comment') {
@@ -473,8 +464,10 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
             }
         }
         while (cursor.gotoNextSibling() === true && break_p === false);
-        return { "declaration": arch_declaration, "comment": description, "comment_init": comment_init, 
-            "comment_end": description, "comment_end_line": comment_end_line};
+        return {
+            "declaration": arch_declaration, "comment": description, "comment_init": comment_init,
+            "end_comments": end_comments
+        };
     }
 
     //**************************************************************************
@@ -550,7 +543,7 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
         const tree = this.parse(code);
 
         let comment_init = "";
-        let comment_end_line = 0;
+        const end_comments: { [line: number]: string } = {};
 
         let is_init = true;
 
@@ -573,7 +566,9 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                             }
                             else if (cursor.nodeType === 'comment') {
                                 description += this.get_comment(cursor.nodeText);
-                                comment_end_line = cursor.startPosition.row;
+                                if (break_p === true) {
+                                    end_comments[cursor.startPosition.row] = this.get_comment(cursor.nodeText);
+                                }
                             }
 
                             if (cursor.nodeType !== 'comment') {
@@ -600,7 +595,9 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                     }
                     else if (cursor.nodeType === 'comment') {
                         description += this.get_comment(cursor.nodeText);
-                        comment_end_line = cursor.startPosition.row;
+                        if (break_p === true) {
+                            end_comments[cursor.startPosition.row] = this.get_comment(cursor.nodeText);
+                        }
                     }
 
                     if (cursor.nodeType !== 'comment') {
@@ -615,8 +612,10 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
             }
         }
         while (cursor.gotoNextSibling() === true && break_p === false);
-        return { "declaration": declaration, "comment": description, "comment_init": comment_init, 
-        "comment_end": description, comment_end_line: comment_end_line };
+        return {
+            "declaration": declaration, "comment": description, "comment_init": comment_init,
+            "end_comments": end_comments
+        };
     }
 }
 
