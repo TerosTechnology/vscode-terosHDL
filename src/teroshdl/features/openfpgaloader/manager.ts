@@ -198,6 +198,8 @@ export class OpenFPGALoaderManager {
         const bitstream = await vscode.window.showOpenDialog({
             canSelectFiles: true,
             canSelectFolders: false,
+            // The tools write the bitstream in the project build folder
+            defaultUri: vscode.Uri.file(this.get_project().projectDiskPath),
             openLabel: 'Select bitstream',
             filters: {
                 Bitstream: BITSTREAM_EXTENSIONS
