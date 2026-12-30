@@ -52,6 +52,37 @@ describe('openfpgaloader boardDetector', () => {
         ]);
     });
 
+    it('parses the board list of openFPGALoader 0.13', () => {
+        const stdout = [
+            'empty',
+            'board name               cable_name',
+            'LD-KONFEKT               ',
+            'LD-KONFEKT-DFU           dfu',
+            'tangnano9k               ft2232'
+        ].join('\n');
+
+        expect(parseBoardList(stdout)).toEqual([
+            { name: 'LD-KONFEKT', cable: '' },
+            { name: 'LD-KONFEKT-DFU', cable: 'dfu' },
+            { name: 'tangnano9k', cable: 'ft2232' }
+        ]);
+    });
+
+    it('parses the board list of openFPGALoader 1.x, which also has the FPGA part', () => {
+        const stdout = [
+            'board name                 cable_name         fpga_part                ',
+            'LD-KONFEKT                 Undefined          LFE5U-12F-6BG256C        ',
+            'LD-KONFEKT-DFU             dfu                Undefined                ',
+            'tangnano9k                 ft2232             Undefined                '
+        ].join('\n');
+
+        expect(parseBoardList(stdout)).toEqual([
+            { name: 'LD-KONFEKT', cable: '' },
+            { name: 'LD-KONFEKT-DFU', cable: 'dfu' },
+            { name: 'tangnano9k', cable: 'ft2232' }
+        ]);
+    });
+
     it('returns the list of supported boards when the command succeeds', async () => {
         mockedExecuteCommandWait.mockResolvedValueOnce(createResult([
             'board name   cable',
