@@ -40,6 +40,8 @@ export type e_{{tp0}}_{{tp1}} = {
     {{tp2}} : number,
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "array" %}
     {{tp2}} : any[],
+            {%- elif type_declaration[tp0][tp1][tp2]["type"] == "table" %}
+    {{tp2}} : Array<Record<{% for column in type_declaration[tp0][tp1][tp2]["columns"] %}"{{column}}"{% if not loop.last %} | {% endif %}{% endfor %}, string>>,
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "string" %}
     {{tp2}} : string,
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "select" %}
@@ -81,6 +83,8 @@ export function get_default_config(): e_config {
                 {%- endif %}
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "string" %}
                 {{tp2}} : "{{type_declaration[tp0][tp1][tp2]["value"]}}",
+            {%- elif type_declaration[tp0][tp1][tp2]["type"] == "table" %}
+                {{tp2}} : {{type_declaration[tp0][tp1][tp2]["value"]|tojson}},
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "divider" %}
 
             {%- else %}
@@ -92,6 +96,15 @@ export function get_default_config(): e_config {
         },
 {%- endfor %}
     };
+}
+
+
+/** Keeps only the known columns of each row, the configuration file can be edited by hand. */
+function get_table_rows<T extends string>(rows: any[], columns: T[]): Array<Record<T, string>> {
+    return rows.filter((row) => typeof row === 'object' && row !== null).map((row) => {
+        const entries = columns.map((column) => [column, typeof row[column] === 'string' ? row[column] : '']);
+        return Object.fromEntries(entries) as Record<T, string>;
+    });
 }
 
 
@@ -127,6 +140,11 @@ export function get_config_from_json(json_config: any): e_config {
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "number" %}
     if (typeof current_value_{{ns.counter}} === 'number'){
         default_config['{{ tp0 }}']['{{ tp1 }}']['{{ tp2 }}'] = current_value_{{ns.counter}};
+    }
+
+            {%- elif type_declaration[tp0][tp1][tp2]["type"] == "table" %}
+    if (Array.isArray(current_value_{{ns.counter}})){
+        default_config['{{ tp0 }}']['{{ tp1 }}']['{{ tp2 }}'] = get_table_rows(current_value_{{ns.counter}}, {{type_declaration[tp0][tp1][tp2]["columns"]|tojson}});
     }
 
             {%- elif type_declaration[tp0][tp1][tp2]["type"] == "array" %}
