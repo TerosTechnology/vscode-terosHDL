@@ -178,14 +178,16 @@ export class Config_manager {
                         case 'set_config':
                             await this.setConfig(message.config);
                             this.sendChangeConfigCommand();
-                            await this.showSavedMessage();
+                            // It reloads the page, so it can't wait for the setup check: it takes some
+                            // seconds and the changes made in the meantime would be lost
                             this.emitSaveSettings();
+                            await this.showSavedMessage();
                             return;
                         case 'set_config_and_close':
                             await this.setConfigAndClose(message.config);
                             this.sendChangeConfigCommand();
-                            await this.showSavedMessage();
                             this.emitSaveSettings();
+                            await this.showSavedMessage();
                             return;
                         case 'close':
                             this.closePanel();
