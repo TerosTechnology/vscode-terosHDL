@@ -62,6 +62,7 @@ import { ProjectEmitter, e_event } from "./projectEmitter";
 import { LANGUAGE } from "../common/general";
 import { basename, dirname, resolve } from "path";
 import { get } from "lodash";
+import { isDeepStrictEqual } from "util";
 import { getTaskList } from "./tool/utils";
 import { runTaskGHDL } from "./tool/ghdl/taskRunners";
 import { runTaskYosys } from "./tool/yosys/taskRunners";
@@ -77,6 +78,68 @@ function toml_library_name(logical_name: string | undefined): string {
         return DEFAULT_LIBRARY;
     }
     return logical_name;
+}
+
+const VUNIT_LIBRARY = "vunit_lib";
+
+/** vhdl_ls has its own std and ieee libraries. If the configuration defines them, the standard packages are lost. */
+function is_vhdl_ls_library(name: string): boolean {
+    return ["std", "ieee"].includes(name.toLowerCase());
+}
+
+/** VHDL library as it is written in the vhdl_ls configuration. */
+type t_toml_library = {
+    name: string,
+    files: string[],
+    /** The library can be used, but vhdl_ls does not report the problems of its files. */
+    is_third_party: boolean
+};
+
+/** Library that is not in the project, it is defined in the settings. */
+export type t_external_library = {
+    name: string,
+    path: string
+};
+
+/**
+ * Adds files to a library, and creates it if needed. vhdl_ls rejects the whole configuration if a library is
+ * defined twice, and the library names are not case sensitive in VHDL.
+ */
+function add_to_toml_library(libraries: t_toml_library[], name: string, file: string): t_toml_library {
+    let library = libraries.find((element) => element.name.toLowerCase() === name.toLowerCase());
+    if (library === undefined) {
+        library = { name: name, files: [], is_third_party: false };
+        libraries.push(library);
+    }
+    if (!library.files.includes(file)) {
+        library.files.push(file);
+    }
+    return library;
+}
+
+function toml_string(value: string): string {
+    // The literal strings have no escape sequences, so they are the best ones for the Windows paths
+    return value.includes("'") ? JSON.stringify(value) : `'${value}'`;
+}
+
+function toml_key(value: string): string {
+    return /^[\w-]+$/.test(value) ? value : toml_string(value);
+}
+
+function get_toml_from_libraries(libraries: t_toml_library[]): string {
+    let toml = "[libraries]\n\n";
+    for (const library of libraries) {
+        const files_in_library = library.files.map((file) => `  ${toml_string(file)},\n`).join("");
+        toml += `${toml_key(library.name)}.files = [\n${files_in_library}]\n`;
+        if (library.is_third_party) {
+            toml += `${toml_key(library.name)}.is_third_party = true\n`;
+        }
+        toml += "\n";
+    }
+    if (libraries.length === 0) {
+        toml += `${DEFAULT_LIBRARY}.files = []\n\n`;
+    }
+    return toml;
 }
 
 export class Project_manager extends ConfigManager {
@@ -858,53 +921,19 @@ export class Project_manager extends ConfigManager {
         return utils.get_edam_yaml(this.get_project_definition(), undefined, reference_path);
     }
 
-    public get_toml(reference_path?: string) {
-        type t_lib = {
-            name: string,
-            files: string[]
-        };
-
-        const libraries: t_lib[] = [];
+    private get_toml_libraries(reference_path?: string): t_toml_library[] {
+        const libraries: t_toml_library[] = [];
         const vhdl_sources = this.files.get(reference_path).filter((element) => {
             return element.file_type === LANGUAGE.VHDL || file_utils.get_language_from_filepath(basename(element.name)) === LANGUAGE.VHDL;
         });
-
         for (const source of vhdl_sources) {
-
-            // Check if file in library
-            let file_in_library = false;
-
-            const library_name = toml_library_name(source.logical_name);
-            for (const library of libraries) {
-                if (library.name === library_name) {
-                    file_in_library = true;
-                    library.files.push(source.name);
-                    break;
-                }
-            }
-            if (!file_in_library) {
-                libraries.push(<t_lib>{
-                    name: library_name,
-                    files: [source.name]
-                });
-            }
+            add_to_toml_library(libraries, toml_library_name(source.logical_name), source.name);
         }
+        return libraries.filter((library) => !is_vhdl_ls_library(library.name));
+    }
 
-        let toml = "[libraries]\n\n";
-
-        for (const library of libraries) {
-            let files_in_library = "";
-            for (const file_in_library of library.files) {
-                files_in_library += `  '${file_in_library}',\n`;
-            }
-            toml += `${library.name}.files = [\n${files_in_library}]\n\n`;
-        }
-
-        if (libraries.length === 0) {
-            toml += `${DEFAULT_LIBRARY}.files = []\n\n`;
-        }
-
-        return toml;
+    public get_toml(reference_path?: string) {
+        return get_toml_from_libraries(this.get_toml_libraries(reference_path));
     }
 
     public save_edam_yaml(output_path: string) {
@@ -912,21 +941,36 @@ export class Project_manager extends ConfigManager {
         file_utils.save_file_sync(output_path, edam_yaml);
     }
 
-    public save_toml(output_path: string, hdlVersion: string, ignoreVunit: boolean, vunitPath: string) {
-        let initString = `standard = "${hdlVersion}"\n`;
+    /**
+     * Writes the vhdl_ls configuration.
+     * @param external_libraries Libraries that are not in the project. Their files are not linted.
+     */
+    public save_toml(output_path: string, hdlVersion: string, ignoreVunit: boolean, vunitPath: string,
+        external_libraries: t_external_library[] = []) {
 
-        let endString = "\n\n";
+        const libraries = this.get_toml_libraries();
+
         if (vunitPath !== "") {
-            endString += `vunit_lib.files = ['${vunitPath}']\n`;
+            add_to_toml_library(libraries, VUNIT_LIBRARY, vunitPath);
         }
-        if (ignoreVunit && vunitPath !== "") {
-            endString += "vunit_lib.is_third_party = true\n";
+        const vunit_library = libraries.find((library) => library.name.toLowerCase() === VUNIT_LIBRARY);
+        if (ignoreVunit && vunit_library !== undefined) {
+            vunit_library.is_third_party = true;
         }
 
-        const toml_text = initString + this.get_toml() + endString;
+        for (const external_library of external_libraries) {
+            const name = external_library.name.trim();
+            const path = external_library.path.trim();
+            if (name === "" || path === "" || is_vhdl_ls_library(name)) {
+                continue;
+            }
+            add_to_toml_library(libraries, toml_library_name(name), path).is_third_party = true;
+        }
+
+        const toml_text = `standard = "${hdlVersion}"\n` + get_toml_from_libraries(libraries);
         file_utils.save_file_sync(output_path, toml_text);
     }
-    
+
     public saveFileList(output_path: string, hdlVersion: string, ignoreVunit: boolean, vunitPath: string) {
         const fileList = this.files.get();
         let fileListString = "";
@@ -1163,7 +1207,7 @@ function diff_config<T extends Record<string, any>>(config1: T, config2: T): T {
             const nestedDifferences = diff_config(value1, value2);
             differences[key] = nestedDifferences;
         } else if (Array.isArray(value1) && Array.isArray(value2)) {
-            if (value1.length === value2.length && value1.every((value, index) => value === value2[index])) {
+            if (value1.length === value2.length && value1.every((value, index) => isDeepStrictEqual(value, value2[index]))) {
                 differences[key] = undefined;
             } else {
                 differences[key] = value1;

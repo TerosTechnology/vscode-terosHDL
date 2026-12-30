@@ -1,7 +1,7 @@
 // Check that the global settings menu opens a webview/tab
 
 import { expect } from "chai";
-import { EditorView } from "vscode-extension-tester";
+import { By, EditorView, WebView } from "vscode-extension-tester";
 import { getReadyWorkbench, registerGlobalCleanup, runCommand } from "./helpers";
 
 describe("TerosHDL Global Settings", () => {
@@ -25,5 +25,72 @@ describe("TerosHDL Global Settings", () => {
     expect(await editorView.getOpenEditorTitles()).to.satisfy((titles: string[]) =>
       titles.some((title) => title.includes("TerosHDL Global Settings"))
     );
+  });
+
+  const TABLE = "linter-vhdlls-libraries";
+
+  // Open the settings, run the action inside the page and leave the page
+  async function inLibrariesTable<T>(action: (view: WebView) => Promise<T>): Promise<T> {
+    await runCommand("teroshdl.configuration.global");
+    const editorView = new EditorView();
+    await editorView.getDriver().wait(async () => (await editorView.getOpenEditorTitles())
+      .some((title) => title.includes("TerosHDL Global Settings")), 15000, "Settings did not open");
+    const view = await editorView.openEditor("TerosHDL Global Settings") as unknown as WebView;
+    await view.switchToFrame(15000);
+    try {
+      await (await view.findWebElement(By.id("btn-linter-vhdlls"))).click();
+      return await action(view);
+    } finally {
+      await view.switchBack();
+    }
+  }
+
+  async function getRows(view: WebView): Promise<string[][]> {
+    const rows = await view.findWebElements(By.css(`#${TABLE} tbody tr`));
+    return Promise.all(rows.map(async (row) => {
+      const inputs = await row.findElements(By.css("input"));
+      return Promise.all(inputs.map((input) => input.getAttribute("value")));
+    }));
+  }
+
+  async function waitForRows(view: WebView, expected: string[][]): Promise<void> {
+    await view.getDriver().wait(async () => JSON.stringify(await getRows(view)) === JSON.stringify(expected),
+      15000, `The table does not have the rows ${JSON.stringify(expected)}`);
+  }
+
+  async function clickApply(view: WebView): Promise<void> {
+    await (await view.findWebElement(By.css('button[onclick="send_config(event)"]'))).click();
+  }
+
+  it("adds, saves and removes the external libraries", async function () {
+    this.timeout(90000);
+    // The quotes and the HTML must be saved as they are
+    const library = ["UNISIM", `/opt/<b>it's "x"</b>/*.vhd`];
+
+    await inLibrariesTable(async (view) => {
+      await waitForRows(view, []);
+      const addButton = await view.findWebElement(By.css(`button[onclick="add_table_row('${TABLE}')"]`));
+      await addButton.click();
+      await addButton.click();
+      const inputs = await view.findWebElements(By.css(`#${TABLE} tbody tr:first-child input`));
+      await inputs[0].sendKeys(library[0]);
+      await inputs[1].sendKeys(library[1]);
+      await clickApply(view);
+      // The page is loaded again with the saved settings, without the empty row
+      await waitForRows(view, [library]);
+    });
+
+    await new EditorView().closeAllEditors();
+
+    await inLibrariesTable(async (view) => {
+      await waitForRows(view, [library]);
+      await (await view.findWebElement(By.css(`#${TABLE} .setting-table-remove-button`))).click();
+      await waitForRows(view, []);
+      await clickApply(view);
+    });
+
+    await new EditorView().closeAllEditors();
+
+    await inLibrariesTable(async (view) => waitForRows(view, []));
   });
 });

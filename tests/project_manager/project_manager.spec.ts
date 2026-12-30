@@ -1412,6 +1412,96 @@ describe('project_manager', () => {
 
     });
 
+    describe('save_toml', () => {
+        const unisim = { name: "UNISIM", path: "/opt/unisims/*.vhd" };
+        let folder: string;
+
+        beforeEach(() => {
+            folder = fs.mkdtempSync(paht_lib.join(os.tmpdir(), "teroshdl-toml-"));
+        });
+
+        afterEach(() => {
+            fs.rmSync(folder, { recursive: true, force: true });
+        });
+
+        async function add_vhdl_file(name: string, logical_name: string) {
+            await project_manager.add_file(<t_file>{
+                name: name, is_include_file: false, include_path: "", logical_name: logical_name,
+                is_manual: true, file_type: LANGUAGE.VHDL, file_version: VHDL_LANG_VERSION.v2008,
+            });
+        }
+
+        function save(ignoreVunit = false, vunitPath = "", libraries: { name: string, path: string }[] = []): string {
+            const output_path = paht_lib.join(folder, "vhdl_ls.toml");
+            project_manager.save_toml(output_path, "2008", ignoreVunit, vunitPath, libraries);
+            return fs.readFileSync(output_path, "utf-8").replace(/\s/g, "");
+        }
+
+        it("should save only the project libraries by default", async () => {
+            await add_vhdl_file("top.vhd", "");
+            expect(save()).toBe(`standard="2008"[libraries]${DEFAULT_LIBRARY}.files=['top.vhd',]`);
+        });
+
+        it("should add the external libraries as third party", async () => {
+            await add_vhdl_file("top.vhd", "lib");
+            const toml = save(false, "", [unisim, { name: "other", path: "/other/a.vhd" }]);
+            expect(toml).toBe(`standard="2008"[libraries]lib.files=['top.vhd',]`
+                + `UNISIM.files=['/opt/unisims/*.vhd',]UNISIM.is_third_party=true`
+                + `other.files=['/other/a.vhd',]other.is_third_party=true`);
+        });
+
+        it("should save the external libraries of a project without files", () => {
+            expect(save(false, "", [unisim])).toContain("UNISIM.is_third_party=true");
+        });
+
+        it("should join the rows with the same library, also with different case", () => {
+            const toml = save(false, "", [unisim, { name: "unisim", path: "/opt/more.vhd" }, unisim]);
+            expect(toml).toContain("UNISIM.files=['/opt/unisims/*.vhd','/opt/more.vhd',]");
+            expect(toml.match(/\.files=/g)).toHaveLength(1);
+        });
+
+        it("should join an external library with the one of the project", async () => {
+            await add_vhdl_file("vcomp.vhd", "unisim");
+            const toml = save(false, "", [unisim]);
+            expect(toml).toContain("unisim.files=['vcomp.vhd','/opt/unisims/*.vhd',]unisim.is_third_party=true");
+            expect(toml.match(/\.files=/g)).toHaveLength(1);
+        });
+
+        it("should ignore the incomplete rows and trim the values", () => {
+            const toml = save(false, "", [
+                { name: "", path: "/a.vhd" }, { name: "lib", path: "  " }, { name: " UNISIM ", path: " /b.vhd " }
+            ]);
+            expect(toml).toBe(`standard="2008"[libraries]UNISIM.files=['/b.vhd',]UNISIM.is_third_party=true`);
+        });
+
+        it.each([true, false])("should define vunit_lib only once (ignoreVunit: %s)", async (ignoreVunit) => {
+            await add_vhdl_file("run_pkg.vhd", "vunit_lib");
+            const toml = save(ignoreVunit, "/vunit/**/*.vhd");
+            expect(toml).toContain("vunit_lib.files=['run_pkg.vhd','/vunit/**/*.vhd',]");
+            expect(toml.match(/vunit_lib\.files=/g)).toHaveLength(1);
+            expect(toml.includes("vunit_lib.is_third_party=true")).toBe(ignoreVunit);
+        });
+
+        it("should ignore the VUnit library that comes from the project", async () => {
+            await add_vhdl_file("run_pkg.vhd", "vunit_lib");
+            expect(save(true)).toContain("vunit_lib.is_third_party=true");
+        });
+
+        it.each(["std", "STD", "ieee", "IEEE"])("should never define the library %s", async (name) => {
+            await add_vhdl_file("standard.vhd", name);
+            await add_vhdl_file("top.vhd", "lib");
+            expect(save(false, "", [{ name: name, path: "/standard.vhd" }]))
+                .toBe(`standard="2008"[libraries]lib.files=['top.vhd',]`);
+        });
+
+        it("should quote the names and paths with special characters", async () => {
+            await add_vhdl_file("it's.vhd", "my.lib");
+            const toml = save(false, "", [{ name: "win", path: "C:\\Xilinx\\*.vhd" }]);
+            expect(toml).toContain(`'my.lib'.files=["it's.vhd",]`);
+            expect(toml).toContain("win.files=['C:\\Xilinx\\*.vhd',]");
+        });
+    });
+
     // Additional comprehensive tests for project_manager
     
     describe('Project Configuration Tests', () => {
