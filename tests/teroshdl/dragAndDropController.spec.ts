@@ -1,5 +1,6 @@
 const showWarningMessage = jest.fn();
 const showErrorMessage = jest.fn();
+const showInformationMessage = jest.fn();
 const stat = jest.fn();
 const createTreeView = jest.fn(() => ({ selection: [] as unknown[], dispose: jest.fn() }));
 const registerCommand = jest.fn();
@@ -8,6 +9,7 @@ jest.mock('vscode', () => ({
     window: {
         showWarningMessage,
         showErrorMessage,
+        showInformationMessage,
         createTreeView,
         registerFileDecorationProvider: jest.fn()
     },
