@@ -27,6 +27,7 @@ import { BaseView } from '../baseView';
 import { e_viewType } from '../common';
 import { SourcetDecorator } from './element';
 import { SourceDragAndDropController } from './dragAndDropController';
+import { suggestToplevel } from './toplevel';
 import { e_project_type, e_source_type } from 'colibri/project_manager/common';
 import { getQsysPath } from 'colibri/project_manager/tool/quartus/utils';
 import { Project_manager } from 'colibri/project_manager/project_manager';
@@ -191,6 +192,7 @@ export class Source_manager extends BaseView {
 
             if (element_type?.type === e_element.SOURCE) {
                 await this.addSources(prj);
+                suggestToplevel(prj);
             } else if (element_type?.type === e_element.LIBRARY) {
                 const logical_name = await utils.get_from_input_box('Add new library', 'Library name');
                 if (logical_name !== undefined) {
@@ -270,6 +272,7 @@ export class Source_manager extends BaseView {
         try {
             const prj = this.project_manager.get_selected_project();
             await utils.add_sources_from_open_dialog(prj, item.get_logical_name());
+            suggestToplevel(prj);
         } catch (error) {}
     }
 

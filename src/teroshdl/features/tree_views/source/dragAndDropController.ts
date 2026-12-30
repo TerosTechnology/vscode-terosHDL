@@ -4,6 +4,7 @@ import * as element from "./element";
 import { create_source_file } from "../utils";
 import { e_project_type, t_file } from "colibri/project_manager/common";
 import { Project_manager } from "colibri/project_manager/project_manager";
+import { suggestToplevel } from "./toplevel";
 
 const INTERNAL_MIME_TYPE = "application/vnd.code.tree.teroshdl-view-source";
 
@@ -300,6 +301,7 @@ export class SourceDragAndDropController
             if (!result.successful) {
                 vscode.window.showWarningMessage(`Could not add external files: ${result.msg}`);
             }
+            suggestToplevel(prj);
         }
     }
 }

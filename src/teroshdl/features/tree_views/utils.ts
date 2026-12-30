@@ -172,9 +172,9 @@ export async function add_sources_from_directory_and_subdirectories(prj: Project
 export async function add_sources_from_vunit(prj: Project_manager, is_manual: boolean) {
     const path_list = await utils.get_from_open_dialog("Select run.py", false, true, true,
         "Select VUnit run.py files", { 'Python files (*.py)': ['py'] });
-    path_list.forEach(async path => {
+    for (const path of path_list) {
         await prj.add_file_from_vunit(path, is_manual);
-    });
+    }
 }
 
 export async function add_sources_from_vivado(prj: Project_manager, is_manual: boolean) {
