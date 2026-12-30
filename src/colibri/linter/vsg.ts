@@ -82,7 +82,7 @@ export class Vsg extends Base_linter {
         const code_file_normalized = file_path.replace(' ', '\\ ');
         const json_file_file_normalized = junit_file.replace(' ', '\\ ');
 
-        const binary_path = options.path ? `${options.path}/${this.binary}` : this.binary;
+        const binary_path = this.getToolPath(options.path);
 
         let command = `${binary_path} -f ${code_file_normalized} --all_phases --js ${json_file_file_normalized}`;
         if (options.argument !== ""){
