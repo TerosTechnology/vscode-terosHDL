@@ -839,12 +839,15 @@ export function get_generics(tree: any, lines: any, comments: any, ansi: any, co
             comment = utils_hdl.get_comment_with_break(pre_comment, comment_symbol);
         }
 
-        const assignments = utils_hdl.search_multiple_in_tree(inputs[x], 'param_assignment');
+        const assignments = utils_hdl.search_multiple_in_tree(inputs[x], 'param_assignment')
+            .concat(utils_hdl.search_multiple_in_tree(inputs[x], 'type_assignment'));
         for (const assignment of assignments) {
+            const is_type = assignment.type === 'type_assignment';
             // The type and the value can have other parameters, the name is the direct child
-            const name_node = utils_hdl.get_item_from_childs(assignment, 'parameter_identifier');
+            const name_node = utils_hdl.get_item_from_childs(assignment,
+                is_type ? 'simple_identifier' : 'parameter_identifier');
             let name = name_node === undefined ? '' : utils_hdl.extract_data(name_node, lines);
-            let type = get_generic_kind(inputs[x], lines);
+            let type = is_type ? 'type' : get_generic_kind(inputs[x], lines);
             if (name === '') {
                 // parameter a = 1, b = 2: the parser takes "b" as the type
                 name = type;
@@ -865,7 +868,7 @@ export function get_generics(tree: any, lines: any, comments: any, ansi: any, co
                 direction: "",
                 inline_comment: "",
                 over_comment: "",
-                default_value: get_generic_default(assignment, lines),
+                default_value: is_type ? get_type_default(assignment, lines) : get_generic_default(assignment, lines),
             };
             items.push(item);
         }
@@ -887,6 +890,11 @@ function get_generic_default(input: any, lines: any): string {
 
     const input_value = utils_hdl.extract_data(arr[0], lines);
     return input_error + input_value;
+}
+
+function get_type_default(input: any, lines: any): string {
+    const type = utils_hdl.get_item_from_childs(input, 'data_type');
+    return type === undefined ? "" : utils_hdl.extract_data(type, lines);
 }
 
 function get_generic_kind(port: any, lines: any): string {

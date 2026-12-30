@@ -175,7 +175,9 @@ export class Template_manager {
         }
         else if ((this.language === LANGUAGE.VERILOG || this.language === LANGUAGE.SYSTEMVERILOG)
             && template_type.includes("mix")) {
-            return this.adapt_port_to_vhdl(port_list, is_generic);
+            // A type parameter doesn't have an equivalent in the VHDL component
+            const vhdl_list = port_list.filter(port_inst => is_generic === false || port_inst.type !== 'type');
+            return this.adapt_port_to_vhdl(vhdl_list, is_generic);
         }
 
         return port_list;

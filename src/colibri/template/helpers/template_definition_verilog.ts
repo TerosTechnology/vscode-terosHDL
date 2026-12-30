@@ -47,7 +47,7 @@ module {{ name }}_tb;
 
 {{ indent[1] }}// Parameters
 {% for generic_inst in generic -%}
-{{ indent[1] }}localparam {{generic_inst['type']}} {{generic_inst['info']['name']}} = 0;
+{{ indent[1] }}localparam {{generic_inst['type']}} {{generic_inst['info']['name']}} = {{ (generic_inst['default_value'] or 'logic') if generic_inst['type'] == 'type' else '0' }};
 {% endfor %}
 {{ indent[1] }}//Ports
 {% for port_inst in port -%}
@@ -78,7 +78,7 @@ module {{ name }}_tb;
 
 {{ indent[1] }}// Parameters
 {% for generic_inst in generic -%}
-{{ indent[1] }}localparam {{generic_inst['type']}} {{generic_inst['info']['name']}} = 0;
+{{ indent[1] }}localparam {{generic_inst['type']}} {{generic_inst['info']['name']}} = {{ (generic_inst['default_value'] or 'logic') if generic_inst['type'] == 'type' else '0' }};
 {% endfor %}
 {{ indent[1] }}//Ports
 {% for port_inst in port -%}
