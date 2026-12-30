@@ -26,7 +26,7 @@ import { getVSCodeWorkspaceStorage } from "../../utils/utils";
 
 export async function createProjectSandpiper(
     multiProjectManager: Multi_project_manager,
-    emitterProject: ProjectEmitter) {
+    emitterProject: ProjectEmitter): Promise<SandpiperProjectManager | undefined> {
 
     // Working directory
     const projectDirectory = await
@@ -42,12 +42,9 @@ export async function createProjectSandpiper(
     }
 
     // Create project
-    const project = new SandpiperProjectManager(
+    return new SandpiperProjectManager(
         projectName, emitterProject, projectDirectory[0]
     );
-    
-    // Add project to multi project manager
-    multiProjectManager.add_project(project);
 }
 
 // Test-only hook: ExTester runs with a deterministic destination folder

@@ -154,9 +154,10 @@ export class Project_manager extends BaseView {
             const project_name = await utils.get_project_name("Set the project name", this.project_manager);
             if (project_name !== undefined) {
                 try {
-                    this.project_manager.add_project(
-                        new ProjectManager.Project_manager(project_name, '', this.emitterProject,
-                        getVSCodeWorkspaceStorage(this.context)));
+                    const prj = new ProjectManager.Project_manager(project_name, '', this.emitterProject,
+                        getVSCodeWorkspaceStorage(this.context));
+                    this.addAndSelectProject(prj);
+                    this.suggestAddSources(prj);
                 } catch (error) {
                     this.showProjectError("The project can't be created", error);
                 }
@@ -207,10 +208,8 @@ export class Project_manager extends BaseView {
                         working_directory[0], this.emitterProject);
 
                 // Add project to manager
-                this.project_manager.add_project(quartusProject);
-
-                const msg = `Intel@ Quartus@ Prime project ${quartusProject.get_name()} created.`;
-                showMessage(msg, t_message_level.INFO);
+                this.addAndSelectProject(quartusProject);
+                this.suggestAddSources(quartusProject);
             } catch (error) {
                 const msg = "Intel@ Quartus@ Prime project can't be created. Check the TerosHDL: Debug output.";
                 showMessage(msg, t_message_level.WARNING);
@@ -249,7 +248,7 @@ export class Project_manager extends BaseView {
                     const prj = new ProjectManager.Project_manager(
                         project_name, '', this.emitterProject, getVSCodeWorkspaceStorage(this.context)
                     );
-                    this.project_manager.add_project(prj);
+                    this.addAndSelectProject(prj);
                     await utils.add_sources_from_vunit(prj, true);
                 } catch (error) {
                     this.showProjectError("The project can't be created", error);
@@ -330,10 +329,34 @@ export class Project_manager extends BaseView {
         // new sandpiper project
         else if (picker_value === e_project_add.EMPTY_TLVERILOG) {
             try {
-                await createProjectSandpiper(this.project_manager, this.emitterProject);
+                const prj = await createProjectSandpiper(this.project_manager, this.emitterProject);
+                if (prj !== undefined) {
+                    this.addAndSelectProject(prj);
+                    this.suggestAddSources(prj);
+                }
             } catch (error) {
                 this.showProjectError("The project can't be created", error);
             }
+        }
+    }
+
+    /**
+     * Add a project and select it, so the user can work with it without selecting it by hand.
+    **/
+    private addAndSelectProject(prj: ProjectManager.Project_manager) {
+        this.project_manager.add_project(prj);
+        this.project_manager.set_selected_project(prj);
+        this.run_output_manager.clear();
+    }
+
+    private async suggestAddSources(prj: ProjectManager.Project_manager) {
+        const ADD_SOURCES = "Add sources";
+        const answer = await vscode.window.showInformationMessage(
+            `Project ${prj.get_name()} created. The next step is to add your source files.`, ADD_SOURCES);
+        // The user can select or delete projects while the message is open
+        if (answer === ADD_SOURCES && this.project_manager.get_projects().includes(prj)) {
+            this.project_manager.set_selected_project(prj);
+            await vscode.commands.executeCommand("teroshdl.view.source.add");
         }
     }
 
@@ -352,7 +375,7 @@ export class Project_manager extends BaseView {
                             prj_path, this.emitterProject
                         );
                     // Add project to manager
-                    this.project_manager.add_project(quartusProject);
+                    this.addAndSelectProject(quartusProject);
                     const msg = `Intel@ Quartus@ Prime project ${quartusProject.get_name()} loaded.`;
                     showMessage(msg, t_message_level.INFO);
                     resolve();
@@ -375,7 +398,7 @@ export class Project_manager extends BaseView {
             const prj = await ProjectManager.Project_manager.fromJson(
                 JSON.parse(read_file_sync(prj_path)), prj_path, this.emitterProject,
                 getVSCodeWorkspaceStorage(this.context));
-            this.project_manager.add_project(prj);
+            this.addAndSelectProject(prj);
         } catch (error) {
             this.showProjectError(`The project ${prj_path} can't be loaded`, error);
         }
@@ -387,7 +410,7 @@ export class Project_manager extends BaseView {
             const repJSON = yaml.load(fileContent, { json: true });
             const prj = await ProjectManager.Project_manager.fromJson(
                 repJSON, prj_path, this.emitterProject, getVSCodeWorkspaceStorage(this.context));
-            this.project_manager.add_project(prj);
+            this.addAndSelectProject(prj);
             return true;
         } catch (error) {
             this.showProjectError(`The project ${prj_path} can't be loaded`, error);
