@@ -61,8 +61,17 @@ export class Creator extends Section_creator_interface {
 
     // Add scape char to SystemVerilog macro (`) to avoid code tag in HTML
     apply_macro_fix_in_html(code: string): string {
-        // (?<!``): Avoids code comment match with this: ``` 
-        return code.replace(/(?<!``)`(\w+)/g, "\\`" + "$1"); 
+        // Markdown code, it is not modified: `code`. The closing char of 2 macros has a name after it: `A and `B
+        const markdown_code = '(?<!`)`[^`\\n]*[^`\\s]`(?![\\w`])';
+        // (?<!``): Avoids code comment match with this: ```
+        const macro = '(?<!``)`(\\w+)';
+        return code.replace(new RegExp(`${markdown_code}|${macro}`, 'g'),
+            (match, name) => name === undefined ? match : '\\`' + name);
+    }
+
+    /** Convert a section to HTML without losing the SystemVerilog macros */
+    private section_to_html(converter: any, markdown_str: string): string {
+        return converter.makeHtml(this.apply_macro_fix_in_html(markdown_str));
     }
 
     transform(markdown_str: string, output_type: common_documenter.doc_output_type): string {
@@ -470,18 +479,18 @@ export class Creator extends Section_creator_interface {
                 const name = process[i].info.name;
                 const section = `- ${name}: ( ${process[i].sens_list} )\n`;
                 md += section;
-                html += converter.makeHtml(section);
+                html += this.section_to_html(converter, section);
                 if (process[i].type !== '' && process[i].type !== undefined) {
                     const type_str = `**${translator.get_str('Type')}:** ${process[i].type}\n`;
                     md += '  - ' + type_str;
-                    html += '<div id="descriptions">' + converter.makeHtml(type_str) + '</div>';
+                    html += '<div id="descriptions">' + this.section_to_html(converter, type_str) + '</div>';
                 }
                 const description = process[i].info.description.replace('\n', '');
                 if (description !== '') {
                     const norm_description = utils.normalize_description(process[i].info.description);
                     const description_element = `**${translator.get_str('Description')}**\n ${norm_description}\n`;
                     md += '  - ' + description_element;
-                    html += '<div id="descriptions">' + converter.makeHtml(description_element) + '</div>';
+                    html += '<div id="descriptions">' + this.section_to_html(converter, description_element) + '</div>';
                 }
             }
         }
@@ -532,13 +541,13 @@ export class Creator extends Section_creator_interface {
                     // eslint-disable-next-line max-len
                     const section = `- ${name} <font id="function_arguments">${arguments_str}</font> <font id="function_return">${return_str}</font>\n`;
                     md += section;
-                    html += converter.makeHtml(section);
+                    html += this.section_to_html(converter, section);
 
                     const description = functions[i].info.description.replace('\n', '');
                     if (description !== '') {
                         const description_element = `**${translator.get_str('Description')}**\n ${description}\n`;
                         md += '  - ' + description;
-                        html += '<div id="descriptions">' + converter.makeHtml(description_element) + '</div>';
+                        html += '<div id="descriptions">' + this.section_to_html(converter, description_element) + '</div>';
                     }
                 }
             }
@@ -587,13 +596,13 @@ export class Creator extends Section_creator_interface {
                     // eslint-disable-next-line max-len
                     const section = `- ${name} <font id="task_arguments">${arguments_str}</font>\n`;
                     md += section;
-                    html += converter.makeHtml(section);
+                    html += this.section_to_html(converter, section);
 
                     const description = tasks[i].info.description.replace('\n', '');
                     if (description !== '') {
                         const description_element = `**${translator.get_str('Description')}**\n ${description}\n`;
                         md += '  - ' + description;
-                        html += '<div id="descriptions">' + converter.makeHtml(description_element) + '</div>';
+                        html += '<div id="descriptions">' + this.section_to_html(converter, description_element) + '</div>';
                     }
                 }
             }
@@ -629,13 +638,13 @@ export class Creator extends Section_creator_interface {
                 const name = instantiations[i].info.name;
                 const section = `- ${name}: ${instantiations[i].type}\n`;
                 md += section;
-                html += converter.makeHtml(section);
+                html += this.section_to_html(converter, section);
 
                 const description = instantiations[i].info.description.replace('\n', '');
                 if (description !== '') {
                     const description_e = `**${translator.get_str('Description')}**\n ${description}\n`;
                     md += '  - ' + description;
-                    html += '<div id="descriptions">' + converter.makeHtml(description_e) + '</div>';
+                    html += '<div id="descriptions">' + this.section_to_html(converter, description_e) + '</div>';
                 }
             }
         }
