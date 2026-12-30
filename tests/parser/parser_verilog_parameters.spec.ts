@@ -1,0 +1,77 @@
+// Copyright 2026
+// Carlos Alberto Ruiz Naranjo [carlosruiznaranjo@gmail.com]
+//
+// This file is part of TerosHDL
+//
+// Colibri is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Colibri is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with TerosHDL.  If not, see <https://www.gnu.org/licenses/>.
+
+import { Factory } from "../../src/colibri/parser/factory";
+import { LANGUAGE } from "../../src/colibri/common/general";
+
+let parser: any;
+
+beforeAll(async () => {
+    parser = await new Factory().get_parser(LANGUAGE.SYSTEMVERILOG);
+});
+
+async function get_parameters(code: string) {
+    const element = await parser.get_all(code, '!');
+    return element.get_generic_array().map((inst: any) =>
+        [inst.info.name, inst.type, inst.default_value, inst.info.description.trim()]);
+}
+
+async function get_port_names(code: string) {
+    const element = await parser.get_all(code, '!');
+    return element.get_port_array().map((inst: any) => inst.info.name);
+}
+
+describe('Verilog parameters', () => {
+    it('The type and the value use other parameters', async () => {
+        const code = `
+module abc # (
+    parameter int   WIDTH_VMID = 8,
+    //! Master ID attribute
+    parameter logic [WIDTH_FW_REQID-1:0] PCIE_MSTR_ID_DEFAULT = 6'b111100,
+    //! Default VMID
+    parameter logic [WIDTH_VMID-1:0] VMID_DEFAULT = {WIDTH_VMID{1'b0}},
+    parameter logic [WIDTH_VMID_CODE-1:0] VMID_CODE_DEFAULT = 5'b00001
+) (
+    input ina,
+    output outz
+);
+endmodule`;
+        expect(await get_parameters(code)).toEqual([
+            ['WIDTH_VMID', 'int', '8', ''],
+            ['PCIE_MSTR_ID_DEFAULT', 'logic [WIDTH_FW_REQID-1:0]', "6'b111100", 'Master ID attribute'],
+            ['VMID_DEFAULT', 'logic [WIDTH_VMID-1:0]', "{WIDTH_VMID{1'b0}}", 'Default VMID'],
+            ['VMID_CODE_DEFAULT', 'logic [WIDTH_VMID_CODE-1:0]', "5'b00001", ''],
+        ]);
+        expect(await get_port_names(code)).toEqual(['ina', 'outz']);
+    });
+
+    it('Several parameters with only one keyword', async () => {
+        const code = `
+module abc #(
+    parameter A = 8, B = A + 1, int C = 3
+) (
+    input ina
+);
+endmodule`;
+        expect(await get_parameters(code)).toEqual([
+            ['A', '', '8', ''],
+            ['B', '', 'A + 1', ''],
+            ['C', 'int', '3', ''],
+        ]);
+    });
+});

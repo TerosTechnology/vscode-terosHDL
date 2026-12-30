@@ -839,7 +839,17 @@ export function get_generics(tree: any, lines: any, comments: any, ansi: any, co
             comment = utils_hdl.get_comment_with_break(pre_comment, comment_symbol);
         }
 
-        try {
+        const assignments = utils_hdl.search_multiple_in_tree(inputs[x], 'param_assignment');
+        for (const assignment of assignments) {
+            // The type and the value can have other parameters, the name is the direct child
+            const name_node = utils_hdl.get_item_from_childs(assignment, 'parameter_identifier');
+            let name = name_node === undefined ? '' : utils_hdl.extract_data(name_node, lines);
+            let type = get_generic_kind(inputs[x], lines);
+            if (name === '') {
+                // parameter a = 1, b = 2: the parser takes "b" as the type
+                name = type;
+                type = '';
+            }
             const item: common_hdl.Port_hdl = {
                 hdl_element_type: common_hdl.TYPE_HDL_ELEMENT.PORT,
                 info: {
@@ -847,35 +857,20 @@ export function get_generics(tree: any, lines: any, comments: any, ansi: any, co
                         line: inputs[x].startPosition.row,
                         column: 0
                     },
-                    name: get_generic_name(inputs[x], lines),
+                    name: name,
                     description: comment
                 },
-                type: get_generic_kind(inputs[x], lines),
+                type: type,
                 subtype: "",
                 direction: "",
                 inline_comment: "",
                 over_comment: "",
-                default_value: get_generic_default(inputs[x], lines),
+                default_value: get_generic_default(assignment, lines),
             };
             items.push(item);
         }
-        catch (error) { /* empty */ }
     }
     return items;
-}
-
-function get_generic_name(port: any, lines: any): string {
-    let arr = utils_hdl.search_multiple_in_tree(port, 'parameter_identifier');
-    if (arr.length === 1) {
-        arr = utils_hdl.search_multiple_in_tree(port, 'simple_identifier');
-        const port_name = utils_hdl.extract_data(arr[0], lines);
-        return port_name;
-    } else {
-        const port_name = utils_hdl.extract_data(arr[0], lines);
-        const split_port_name = port_name.split(',');
-        for (let x = 0; x < split_port_name.length; ++x) { return port_name; }
-    }
-    return "";
 }
 
 function get_generic_default(input: any, lines: any): string {
@@ -895,15 +890,9 @@ function get_generic_default(input: any, lines: any): string {
 }
 
 function get_generic_kind(port: any, lines: any): string {
-    const arr = utils_hdl.search_multiple_in_tree(port, 'data_type_or_implicit1');
-    if (arr.length === 0) {
-        return "";
-    } else {
-        const port_name = utils_hdl.extract_data(arr[0], lines);
-        const split_port_name = port_name.split(',');
-        for (let x = 0; x < split_port_name.length; ++x) { return port_name; }
-    }
-    return "";
+    const type = utils_hdl.search_multiple_in_tree(port, 'data_type_or_implicit1')[0]
+        || utils_hdl.get_item_from_childs(port, 'data_type');
+    return type === undefined ? "" : utils_hdl.extract_data(type, lines);
 }
 
 
