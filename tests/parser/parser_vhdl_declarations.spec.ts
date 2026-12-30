@@ -142,4 +142,33 @@ end entity;`, '!');
             ['integer', ''],
         ]);
     });
+
+    it('Procedures and functions of a testbench', async () => {
+        const element = await parser.get_all(`
+entity tb is end;
+architecture rtl of tb is
+  --! write a value
+  procedure write_value(signal s : out bit; constant n : integer) is begin null; end procedure;
+  function get_value(n : integer) return bit is begin return '1'; end function; --! get a value
+begin
+  --! main process
+  main: process
+    variable v : integer; --! variable
+    --! check the value
+    --! of n
+    procedure check(n : integer) is begin null; end procedure;
+    procedure without_comment is begin null; end procedure;
+    procedure inline_comment; --! inline
+  begin
+    wait;
+  end process;
+end rtl;`, '!');
+        expect(get_descriptions(element.get_function_array())).toEqual([
+            ['write_value', 'write a value'], ['get_value', 'get a value'],
+            ['check', 'check the value\n of n'], ['without_comment', ''], ['inline_comment', 'inline']]);
+        expect(element.get_function_array().map((inst: any) => [inst.arguments, inst.return])).toEqual([
+            ['(signal s : out bit; constant n : integer)', ''], ['(n : integer)', 'return bit'],
+            ['(n : integer)', ''], ['', ''], ['', '']]);
+        expect(get_descriptions(element.get_process_array())).toEqual([['main', 'main process']]);
+    });
 });

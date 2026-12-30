@@ -28,6 +28,9 @@ import * as common_hdl from "../common";
 import * as Parser from "web-tree-sitter";
 import { get_comment_text, getVhdlWasm } from '../utils';
 
+const SUBPROGRAMS = ['function_body', 'function_declaration', 'procedure_body', 'procedure_declaration',
+    'subprogram_body', 'subprogram_declaration'];
+
 export class Vhdl_parser extends Ts_base_parser implements Parser_base {
     comment_symbol = "";
     loaded = false;
@@ -93,8 +96,8 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
     private get_entity_file(code: string, hdl_element: Hdl_element): boolean {
         try {
             this.get_entity_declaration(code, hdl_element);
-            this.get_architecture_body_elements(code, hdl_element);
             this.get_declaration_elements('arch', code, hdl_element);
+            this.get_architecture_body_elements(code, hdl_element);
             if (hdl_element.name !== '') {
                 return true;
             }
@@ -192,6 +195,7 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                     comments = '';
                 }
                 else if (cursor.nodeType === 'process_statement') {
+                    this.get_process_subprograms(cursor.currentNode(), hdl_element);
                     const elements: common_hdl.Process_hdl[] = elements_hdl.get_process(cursor.currentNode());
                     for (let i = 0; i < elements.length; ++i) {
                         elements[i].info.description = comments.replace(/fsm_extract/g, '');
@@ -210,6 +214,35 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
         }
         // eslint-disable-next-line no-empty
         catch (e) { }
+    }
+
+    /** Get the functions and procedures of a process, it is usual in a testbench */
+    private get_process_subprograms(process: any, hdl_element: Hdl_element) {
+        let comments = '';
+        let last_line = -1;
+        let last_element: common_hdl.Function_hdl | undefined = undefined;
+        const declarations = process.children.flatMap((node: any) =>
+            node.type === 'declarative_part' ? node.children : [node]);
+        for (const node of declarations) {
+            if (node.type === 'comment') {
+                const comment = this.get_comment(node.text, false);
+                if (node.startPosition.row !== last_line) {
+                    comments += comment;
+                }
+                else if (last_element !== undefined && comment !== '') {
+                    (last_element as common_hdl.Function_hdl).info.description = comment;
+                }
+                continue;
+            }
+            last_line = node.endPosition.row;
+            last_element = undefined;
+            if (SUBPROGRAMS.includes(node.type)) {
+                last_element = elements_hdl.get_function_body(node)[0];
+                last_element.info.description = comments;
+                hdl_element.add_function(last_element);
+            }
+            comments = '';
+        }
     }
 
     private get_architecture_body(code: string) {
@@ -271,9 +304,7 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
                 }
                 comments = '';
             }
-            else if (cursor.nodeType === 'function_body' || cursor.nodeType === 'subprogram_body'
-                || cursor.nodeType === 'function_declaration'
-                || cursor.nodeType === 'subprogram_declaration' || cursor.nodeType === 'procedure_declaration') {
+            else if (SUBPROGRAMS.includes(cursor.nodeType)) {
                 const elements: common_hdl.Function_hdl[] = elements_hdl.get_function_body(cursor.currentNode());
                 for (let i = 0; i < elements.length; ++i) {
                     elements[i].info.description = end_comments[elements[i].info.position.line] || comments;
