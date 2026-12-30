@@ -17,6 +17,8 @@
 // You should have received a copy of the GNU General Public License
 // along with TerosHDL.  If not, see <https://www.gnu.org/licenses/>.
 
+import { get_comment_text } from "./utils";
+
 export class Parser_fsm_base {
     comment_symbol = "";
 
@@ -134,7 +136,7 @@ export class Parser_fsm_base {
         if (comment === undefined) {
             return '';
         }
-        const txt_comment = comment.slice(2);
+        const txt_comment = get_comment_text(comment);
         if (this.comment_symbol === '') {
             return txt_comment + '\n';
         }

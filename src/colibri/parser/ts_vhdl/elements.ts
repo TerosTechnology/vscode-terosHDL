@@ -19,6 +19,7 @@
 
 import * as utils_hdl from "./utils";
 import * as common_hdl from "../common";
+import { get_comment_text } from "../utils";
 
 //******************************************************************************
 //******************************************************************************
@@ -359,7 +360,7 @@ export function get_generics_or_ports(p: any, comment_symbol: string): common_hd
             comments = '';
         }
         else if (cursor.nodeType === 'comment') {
-            let txt_comment = cursor.nodeText.slice(2);
+            let txt_comment = get_comment_text(cursor.nodeText);
             const comment_line = cursor.startPosition.row;
             if (txt_comment[0] === comment_symbol || comment_symbol === '') {
                 if (txt_comment.charAt(txt_comment.length - 1) === '\n'
@@ -475,7 +476,7 @@ export function get_record_elements(p: any, comment_symbol: string): common_hdl.
             line = cursor.startPosition.row;
         }
         else if (cursor.nodeType === 'comment') {
-            let txt_comment = cursor.nodeText.slice(2);
+            let txt_comment = get_comment_text(cursor.nodeText);
             if (txt_comment[0] === comment_symbol || comment_symbol === '') {
                 if (txt_comment.charAt(txt_comment.length - 1) === '\n'
                     || txt_comment.charAt(txt_comment.length - 1) === '\r') {
@@ -557,7 +558,7 @@ export function get_enum_elements(p: any, comment_symbol: string): common_hdl.En
             line = cursor.startPosition.row;
         }
         else if (cursor.nodeType === 'comment') {
-            let txt_comment = cursor.nodeText.slice(2);
+            let txt_comment = get_comment_text(cursor.nodeText);
             if (txt_comment[0] === comment_symbol || comment_symbol === '') {
                 if (txt_comment.charAt(txt_comment.length - 1) === '\n'
                     || txt_comment.charAt(txt_comment.length - 1) === '\r') {
