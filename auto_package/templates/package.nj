@@ -81,7 +81,7 @@
         "viewsWelcome": [
             {
                 "view": "teroshdl-project",
-                "contents": "No TerosHDL project are open.\n[Add Project](command:teroshdl.view.project.add)\nTo learn more about how to [setup a TerosHDL project](https://terostechnology.github.io/terosHDLdoc/docs/project_configuration/)."
+                "contents": "There are no TerosHDL projects.\n[Add Project](command:teroshdl.view.project.add)\nIs this your first time? Follow the [get started guide](command:workbench.action.openWalkthrough?%22teros-technology.teroshdl%23getStarted%22).\nTo learn more about how to [setup a TerosHDL project](https://terostechnology.github.io/terosHDLdoc/docs/project_configuration/)."
             },
             {
                 "view": "teroshdl-view-source",
@@ -96,6 +96,57 @@
                 "contents": "[Verify Setup](command:teroshdl.verifySetup)\n[Open Global Settings Menu](command:teroshdl.configuration.global)\n[Export Settings](command:teroshdl.view.project.export_configuration)\n[Load Settings](command:teroshdl.view.project.load_configuration)\n[Documentation](command:teroshdl.documentation)"
             }
       ],
+        "walkthroughs": [
+            {
+                "id": "getStarted",
+                "title": "Get started with TerosHDL",
+                "description": "Create your first project and see a state machine of your design.",
+                "steps": [
+                    {
+                        "id": "setup",
+                        "title": "Check your setup",
+                        "description": "See which tools TerosHDL can find in your computer.\n[Verify Setup](command:teroshdl.verifySetup)",
+                        "media": { "markdown": "resources/walkthrough/setup.md" },
+                        "completionEvents": ["onCommand:teroshdl.verifySetup"]
+                    },
+                    {
+                        "id": "project",
+                        "title": "Create a project",
+                        "description": "Start with an empty Generic project.\n[Add Project](command:teroshdl.view.project.add)",
+                        "media": { "markdown": "resources/walkthrough/project.md" },
+                        "completionEvents": ["onCommand:teroshdl.view.project.add"]
+                    },
+                    {
+                        "id": "sources",
+                        "title": "Add your files",
+                        "description": "Add your VHDL, Verilog or SystemVerilog files to the project.\n[Add Sources](command:teroshdl.view.source.add)",
+                        "media": { "markdown": "resources/walkthrough/sources.md" },
+                        "completionEvents": ["onCommand:teroshdl.view.source.add"]
+                    },
+                    {
+                        "id": "toplevel",
+                        "title": "Select the top level",
+                        "description": "Tell TerosHDL which file is the top of your design.\n[Select Top Level](command:teroshdl.view.source.select_toplevel)",
+                        "media": { "markdown": "resources/walkthrough/toplevel.md" },
+                        "completionEvents": ["onCommand:teroshdl.view.source.select_toplevel"]
+                    },
+                    {
+                        "id": "stateMachine",
+                        "title": "See your state machines",
+                        "description": "Open a file with a state machine and select the State machine viewer icon in the editor.\n[Open Files View](command:teroshdl-view-source.focus)",
+                        "media": { "markdown": "resources/walkthrough/state_machine.md" },
+                        "completionEvents": ["onCommand:teroshdl.state_machine.viewer"]
+                    },
+                    {
+                        "id": "documentation",
+                        "title": "Preview the documentation",
+                        "description": "Open any HDL file and select the Module documentation preview icon in the editor.",
+                        "media": { "markdown": "resources/walkthrough/documentation.md" },
+                        "completionEvents": ["onCommand:teroshdl.documentation.module"]
+                    }
+                ]
+            }
+        ],
 {% filter indent(width=8) %}
 {% include 'grammar.nj' %},
 {% include 'menu.nj' %},
