@@ -22,6 +22,7 @@ import { Parser_base } from "../parser";
 import { Hdl_element } from "../common";
 import { Ts_base_parser } from "../ts_base_parser";
 import * as elements_hdl from "./elements";
+import { get_architectures, get_entity } from "./utils";
 import { LANGUAGE } from "../../common/general";
 import * as common_hdl from "../common";
 import * as Parser from "web-tree-sitter";
@@ -115,9 +116,6 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
 
         const description = this.get_entity_declaration_description(code);
 
-        const break_p = false;
-        const cursor = tree.walk();
-
         type Entity_declaration = {
             generics: common_hdl.Port_hdl[];
             ports: common_hdl.Port_hdl[];
@@ -128,28 +126,15 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
             ports: []
         };
 
-        cursor.gotoFirstChild();
-        do {
-            if (cursor.nodeType === 'design_unit') {
-                cursor.gotoFirstChild();
-                do {
-                    if (cursor.nodeType === 'entity_declaration') {
-                        cursor.gotoFirstChild();
-                        do {
-                            if (cursor.nodeType === 'identifier') {
-                                entity_name = cursor.nodeText;
-                            }
-                            else if (cursor.nodeType === 'entity_header') {
-                                result = elements_hdl.get_generics_and_ports(cursor.currentNode(), this.comment_symbol);
-                            }
-                        }
-                        while (cursor.gotoNextSibling() === true && break_p === false);
-                    }
-                }
-                while (cursor.gotoNextSibling() === true && break_p === false);
+        const entity = get_entity(tree.rootNode);
+        for (const node of entity === undefined ? [] : entity.children) {
+            if (node.type === 'identifier') {
+                entity_name = node.text;
+            }
+            else if (node.type === 'entity_header') {
+                result = elements_hdl.get_generics_and_ports(node, this.comment_symbol);
             }
         }
-        while (cursor.gotoNextSibling() === true && break_p === false);
 
         hdl_element.name = entity_name;
         hdl_element.description = description;
@@ -166,30 +151,21 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
         const tree = this.parse(code);
 
         let entity_description = '';
-
-        const break_p = false;
-        const cursor = tree.walk();
-        cursor.gotoFirstChild();
-        do {
-            if (cursor.nodeType === 'design_unit') {
-                cursor.gotoFirstChild();
-                do {
-                    // eslint-disable-next-line no-empty
-                    if (cursor.nodeType === 'entity_declaration') { }
-                    else if (cursor.nodeType === 'comment') {
-                        entity_description += this.get_comment(cursor.nodeText, false);
-                    }
+        for (const node of tree.rootNode.children) {
+            const elements = node.type === 'design_unit' ? node.children : [node];
+            for (const element of elements) {
+                if (element.type === 'comment') {
+                    entity_description += this.get_comment(element.text, false);
                 }
-                while (cursor.gotoNextSibling() === true && break_p === false);
             }
-            else if (cursor.nodeType === 'comment') {
-                entity_description += this.get_comment(cursor.nodeText, false);
+            if (elements.some((element: any) => element.type === 'entity_declaration')) {
+                break;
             }
-            else {
+            if (node.type !== 'comment') {
+                // The comments are of other element, like a package
                 entity_description = '';
             }
         }
-        while (cursor.gotoNextSibling() === true && break_p === false);
         return entity_description;
     }
 
@@ -240,40 +216,14 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
         const tree = this.parse(code);
 
         let description = "";
-        let break_p = false;
-        let counter = 0;
-        let arch_body = undefined;
-        const cursor = tree.walk();
-        cursor.gotoFirstChild();
-        do {
-            if (cursor.nodeType === 'design_unit') {
-                counter += 1;
-                if (counter === 2) {
-                    cursor.gotoFirstChild();
-                    do {
-                        if (cursor.nodeType === 'architecture_body') {
-                            cursor.gotoFirstChild();
-                            do {
-                                if (cursor.nodeType === 'concurrent_statement_part') {
-                                    arch_body = cursor.currentNode();
-                                    break_p = true;
-                                }
-                                else if (cursor.nodeType === 'comment') {
-                                    description += this.get_comment(cursor.nodeText);
-                                }
-                                else {
-                                    description = "";
-                                }
-                            }
-                            while (cursor.gotoNextSibling() === true && break_p === false);
-                        }
-                    }
-                    while (cursor.gotoNextSibling() === true && break_p === false);
-                }
+        const architecture = get_architectures(tree.rootNode)[0];
+        for (const node of architecture === undefined ? [] : architecture.children) {
+            if (node.type === 'concurrent_statement_part') {
+                return { "declaration": node, "comment": description };
             }
+            description = node.type === 'comment' ? description + this.get_comment(node.text) : "";
         }
-        while (cursor.gotoNextSibling() === true && break_p === false);
-        return { "declaration": arch_body, "comment": description };
+        return { "declaration": undefined, "comment": description };
     }
 
     //**************************************************************************
@@ -417,57 +367,21 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
 
         let comment_init = "";
         const end_comments: { [line: number]: string } = {};
-
-        let is_init = true;
-
-        let description = "";
-        let break_p = false;
-        let counter = 0;
         let arch_declaration = undefined;
-        const cursor = tree.walk();
-        cursor.gotoFirstChild();
-        do {
-            if (cursor.nodeType === 'design_unit') {
-                counter += 1;
-                if (counter === 2) {
-                    cursor.gotoFirstChild();
-                    do {
-                        if (cursor.nodeType === 'architecture_body') {
-                            cursor.gotoFirstChild();
-                            do {
-                                if (cursor.nodeType === 'declarative_part') {
-                                    if (break_p === false){
-                                        arch_declaration = cursor.currentNode();
-                                    }
-                                    break_p = true;
-                                }
-                                else if (cursor.nodeType === 'comment') {
-                                    description += this.get_comment(cursor.nodeText);
-                                    if (break_p === true) {
-                                        end_comments[cursor.startPosition.row] = this.get_comment(cursor.nodeText);
-                                    }
-                                }
 
-                                if (cursor.nodeType !== 'comment') {
-                                    if (is_init === true && break_p === true){
-                                        comment_init = description;
-                                        is_init = false;
-                                        description = "";
-                                    }
-                                }
-                            }
-                            while (cursor.gotoNextSibling() === true);
-                        }
-                    }
-                    while (cursor.gotoNextSibling() === true && break_p === false);
-                }
+        const architecture = get_architectures(tree.rootNode)[0];
+        for (const node of architecture === undefined ? [] : architecture.children) {
+            if (node.type === 'declarative_part') {
+                arch_declaration = arch_declaration || node;
+            }
+            else if (node.type === 'comment' && arch_declaration === undefined) {
+                comment_init += this.get_comment(node.text);
+            }
+            else if (node.type === 'comment') {
+                end_comments[node.startPosition.row] = this.get_comment(node.text);
             }
         }
-        while (cursor.gotoNextSibling() === true && break_p === false);
-        return {
-            "declaration": arch_declaration, "comment": description, "comment_init": comment_init,
-            "end_comments": end_comments
-        };
+        return { "declaration": arch_declaration, "comment_init": comment_init, "end_comments": end_comments };
     }
 
     //**************************************************************************
@@ -613,7 +527,7 @@ export class Vhdl_parser extends Ts_base_parser implements Parser_base {
         }
         while (cursor.gotoNextSibling() === true && break_p === false);
         return {
-            "declaration": declaration, "comment": description, "comment_init": comment_init,
+            "declaration": declaration, "comment_init": comment_init,
             "end_comments": end_comments
         };
     }

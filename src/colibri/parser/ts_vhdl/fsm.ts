@@ -20,6 +20,7 @@
 import { Parser_fsm_base } from "../fsm_base_parser";
 import * as Parser from "web-tree-sitter";
 import { getVhdlWasm } from "../utils";
+import { get_architectures } from "./utils";
 
 export class Paser_fsm_vhdl extends Parser_fsm_base {
     private parser: any;
@@ -92,40 +93,22 @@ export class Paser_fsm_vhdl extends Parser_fsm_base {
     }
 
     get_process(tree: any) {
-        const process_array = [];
-        const arch_body = this.get_architecture_body(tree);
-        const cursor = arch_body.walk();
-        let comments = '';
-        // Process
-        cursor.gotoFirstChild();
-        do {
-            if (cursor.nodeType === 'process_statement') {
-                const process = {
-                    'code': cursor.currentNode(),
-                    'comments': comments
-                };
-                process_array.push(process);
-                comments = '';
-            } else if (cursor.nodeType === 'comment') {
-                comments += this.get_comment(cursor.nodeText);
-            } else {
-                comments = '';
+        const process_array: any[] = [];
+        for (const architecture of get_architectures(tree.rootNode)) {
+            const body = this.get_item_from_childs(architecture, 'concurrent_statement_part');
+            let comments = '';
+            for (const node of body === undefined ? [] : body.children) {
+                if (node.type === 'process_statement') {
+                    process_array.push({ 'code': node, 'comments': comments });
+                    comments = '';
+                } else if (node.type === 'comment') {
+                    comments += this.get_comment(node.text);
+                } else {
+                    comments = '';
+                }
             }
         }
-        while (cursor.gotoNextSibling() !== false);
         return process_array;
-    }
-
-    get_architecture_body(p: any) {
-        const cursor = p.walk();
-        let item = this.get_item_multiple_from_childs(cursor.currentNode(), 'design_unit');
-        if (item.length === 2) {
-            item = this.get_item_from_childs(item[1], 'architecture_body');
-            item = this.get_item_from_childs(item, 'concurrent_statement_part');
-            return item;
-        } else {
-            return undefined;
-        }
     }
 
     get_process_info(proc: any) {

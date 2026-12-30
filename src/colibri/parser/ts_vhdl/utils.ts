@@ -49,3 +49,27 @@ export function get_identifier_of_list(p: any) {
     while (cursor.gotoNextSibling() === true && break_p === false);
     return identifiers;
 }
+
+/** Get the elements of a type. They can be inside a design unit or at the top of the file */
+function get_file_elements(root: any, type: string): any[] {
+    const elements: any[] = [];
+    for (const child of root.children) {
+        const candidates = child.type === 'design_unit' ? child.children : [child];
+        elements.push(...candidates.filter((candidate: any) => candidate.type === type));
+    }
+    return elements;
+}
+
+/** Get the first entity of the file. There can be packages before it */
+export function get_entity(root: any) {
+    return get_file_elements(root, 'entity_declaration')[0];
+}
+
+/** Get the architectures of the first entity of the file */
+export function get_architectures(root: any): any[] {
+    const architectures = get_file_elements(root, 'architecture_body');
+    const entity_name = get_entity(root)?.childForFieldName('name')?.text.toLowerCase();
+    const entity_architectures = architectures.filter(architecture =>
+        architecture.childForFieldName('entity')?.text.toLowerCase() === entity_name);
+    return entity_architectures.length > 0 ? entity_architectures : architectures;
+}
