@@ -73,4 +73,38 @@ end entity;`, LANGUAGE.VHDL, MARKDOWN);
         expect(document).toMatch(/\| f +\| function f\(s: bit\) return boolean +\| +\| +\|/);
         expect(document).toMatch(/\| W +\| integer +\| 3 +\| +\|/);
     });
+
+    it('SystemVerilog macros in HTML', async () => {
+        const document = await get_document(`
+module test(input [\`A-1:0] p, output [\`B:0] q);
+//! signal \`A and \`B
+reg [\`A-1:0] testReg [0:\`A-1];
+//! function \`A and \`B
+function [\`A-1:0] f; input [\`B-1:0] x; f = x; endfunction
+//! task \`A and \`B
+task t(input [\`A-1:0] x, input [\`B-1:0] y); begin end endtask
+//! process \`A and \`B
+always @(posedge p[\`A-1] or posedge q[\`B]) begin testReg[0] <= 0; end
+//! instance \`A and \`B
+other #(.W(3)) other_i (.a(p));
+endmodule`, LANGUAGE.SYSTEMVERILOG, HTML);
+        expect(document).not.toContain('<code>');
+        for (const text of ['[`A-1:0]', '[`B:0]', 'testReg [0:`A-1]', 'signal `A and `B', '(input [`B-1:0] x',
+            'function `A and `B', 'task `A and `B', '@(posedge p[`A-1] or posedge q[`B])', 'process `A and `B',
+            'instance `A and `B']) {
+            expect(document).toContain(text);
+        }
+    });
+
+    it('Code in the description of a process', async () => {
+        const document = await get_document(`
+module test(input p);
+//! It uses \`code\` and \`MACRO here
+always @(posedge p) begin end
+//! It uses \`\`\`block\`\`\` here
+always @(negedge p) begin end
+endmodule`, LANGUAGE.SYSTEMVERILOG, HTML);
+        expect(document).toContain('It uses <code>code</code> and `MACRO here');
+        expect(document).toContain('<code>block</code>');
+    });
 });
