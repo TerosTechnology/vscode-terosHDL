@@ -177,10 +177,18 @@ export class Creator extends Section_creator_interface {
             }
             else {
                 wavedrom_description_norm = wavedrom_description_norm.replace(
-                    "$cholosimeone$" + i, '\n\n' + wavedrom_description.wavedrom[i] + '\n\n');
+                    "$cholosimeone$" + i, '\n\n' + this.limit_wavedrom_style(wavedrom_description.wavedrom[i]) + '\n\n');
             }
         }
         return wavedrom_description_norm;
+    }
+
+    /**
+     * The styles of the waveform are global in a HTML page and "text" changes the other diagrams. The classes
+     * are not modified, the elements inside <use> would lose the style.
+     */
+    private limit_wavedrom_style(svg: string): string {
+        return svg.replace(/(<style[^>]*>[^<]*?)(?<![\w.-])text\{/g, '$1.WaveDrom text{');
     }
 
     get_wavedrom_svg(description: string) {
