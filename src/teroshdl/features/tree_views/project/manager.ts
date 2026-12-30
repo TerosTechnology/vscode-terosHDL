@@ -215,7 +215,7 @@ export class Project_manager extends BaseView {
             const project_examples_types = ['Documenter examples', 'State machine examples',
                 'Xsim', 'GHDL', 'Icarus', 'IceStorm', 'ModelSim',
                 'Vivado', 'Yosys', 'VUnit', 'cocotb', 'raptor_counter', 'raptor_counter_vhdl',
-                'raptor_aes_decrypt_fpga', 'raptor_and2_gemini'];
+                'raptor_aes_decrypt_fpga', 'raptor_and2_gemini', 'Tang Nano 9K'];
             let picker_value = await vscode.window.showQuickPick(project_examples_types, {
                 placeHolder: "Choose an example project.",
             });
@@ -225,6 +225,9 @@ export class Project_manager extends BaseView {
                 }
                 if (picker_value === 'State machine examples') {
                     picker_value = 'state_machine';
+                }
+                if (picker_value === 'Tang Nano 9K') {
+                    picker_value = 'tang_nano_9k';
                 }
 
                 const exampleFolder = path_lib.join(this.context.extensionUri.fsPath, "resources",
