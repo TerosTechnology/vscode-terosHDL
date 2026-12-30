@@ -32,6 +32,9 @@ jest.mock('vscode', () => {
         ProgressLocation: {
             Notification: 15
         },
+        Uri: {
+            file: jest.fn((fsPath: string) => ({ fsPath }))
+        },
         window: {
             showQuickPick: jest.fn(),
             showOpenDialog: jest.fn(),
@@ -444,6 +447,9 @@ describe('OpenFPGALoaderManager', () => {
 
             await executeCommand(COMMAND_LOAD);
 
+            expect(vscodeMock.window.showOpenDialog).toHaveBeenCalledWith(
+                expect.objectContaining({ defaultUri: { fsPath: '/workspace/project' } })
+            );
             expect(vscodeMock.window.withProgress).toHaveBeenCalledWith(
                 expect.objectContaining({
                     location: vscode.ProgressLocation.Notification,
